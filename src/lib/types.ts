@@ -73,9 +73,13 @@ export interface AdviseRequestPayload {
 }
 
 /**
- * Structured AI advisory response returned by /api/advise.
+ * Structured AI or deterministic fallback advisory response returned by /api/advise.
  */
 export interface AdviseResponsePayload {
+  source: 'gemini' | 'fallback';
+  model: string;
+  verifiedFacts: string[];
+  suggestion: string;
   summary: string;
   keyRisks: string[];
   actionChecklist: string[];

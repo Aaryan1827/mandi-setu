@@ -19,13 +19,15 @@ function readFromSessionStorage(key: string): AdviseResponsePayload | null {
   try {
     const raw = window.sessionStorage.getItem(`${SESSION_STORAGE_PREFIX}${key}`);
     if (!raw) return null;
-    return JSON.parse(raw) as AdviseResponsePayload;
+    const parsed = JSON.parse(raw) as AdviseResponsePayload;
+    return parsed.source === 'gemini' ? parsed : null;
   } catch {
     return null;
   }
 }
 
 function writeToSessionStorage(key: string, value: AdviseResponsePayload): void {
+  if (value.source !== 'gemini') return;
   try {
     window.sessionStorage.setItem(`${SESSION_STORAGE_PREFIX}${key}`, JSON.stringify(value));
   } catch {
@@ -35,25 +37,29 @@ function writeToSessionStorage(key: string, value: AdviseResponsePayload): void 
 
 /**
  * Requests AI advisory from /api/advise with in-memory and sessionStorage caching
- * for identical requests.
+ * for successful Gemini responses only. Fallback responses are never cached.
  *
  * @param payload - Validated advisory request payload.
- * @returns Structured AI advisory response.
+ * @param options - Optional bypassCache flag for explicit retry.
+ * @returns Structured AI or deterministic fallback advisory response.
  */
 export async function fetchAiAdvisory(
   payload: AdviseRequestPayload,
+  options: { bypassCache?: boolean } = {},
 ): Promise<AdviseResponsePayload> {
   const key = buildCacheKey(payload);
 
-  const memHit = memoryCache.get(key);
-  if (memHit) {
-    return { ...memHit, cached: true };
-  }
+  if (!options.bypassCache) {
+    const memHit = memoryCache.get(key);
+    if (memHit && memHit.source === 'gemini') {
+      return { ...memHit, cached: true };
+    }
 
-  const sessionHit = readFromSessionStorage(key);
-  if (sessionHit) {
-    memoryCache.set(key, sessionHit);
-    return { ...sessionHit, cached: true };
+    const sessionHit = readFromSessionStorage(key);
+    if (sessionHit) {
+      memoryCache.set(key, sessionHit);
+      return { ...sessionHit, cached: true };
+    }
   }
 
   const response = await fetch('/api/advise', {
@@ -62,12 +68,14 @@ export async function fetchAiAdvisory(
     body: JSON.stringify(payload),
   });
 
-  const data = (await response.json()) as AdviseResponsePayload & { error?: string };
   if (!response.ok) {
-    throw new Error(data.error || `Request failed (${response.status})`);
+    throw new Error('ADVISE_REQUEST_FAILED');
   }
 
-  memoryCache.set(key, data);
-  writeToSessionStorage(key, data);
+  const data = (await response.json()) as AdviseResponsePayload;
+  if (data.source === 'gemini') {
+    memoryCache.set(key, data);
+    writeToSessionStorage(key, data);
+  }
   return { ...data, cached: false };
 }

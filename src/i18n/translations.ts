@@ -86,6 +86,9 @@ export const en = {
   aiChecklistTitle: 'Pre-Dispatch Action Checklist',
   aiEmptyPrompt: 'Tap "Get AI suggestion" for risk checks based on these verified rates.',
   aiErrorPrefix: 'Advisory unavailable:',
+  aiFriendlyError: 'Advisory could not be loaded right now. Please try again.',
+  fallbackSummaryBadge: 'Auto-generated summary (AI unavailable)',
+  tryAiAgainBtn: 'Try AI again',
   fixInputsMessage: 'Fix weight or cost inputs before requesting AI suggestion.',
 
   fpoPoolTitle: 'FPO Collective Truck Pool',
@@ -236,6 +239,9 @@ export const hi: Record<TranslationKeys, string> = {
   aiChecklistTitle: 'भेजने से पहले जांच सूची',
   aiEmptyPrompt: 'इन सत्यापित भावों पर जोखिम जांच के लिए "AI सुझाव देखें" दबाएं।',
   aiErrorPrefix: 'सलाह उपलब्ध नहीं:',
+  aiFriendlyError: 'सलाह अभी लोड नहीं हो सकी। कृपया दोबारा प्रयास करें।',
+  fallbackSummaryBadge: 'स्वचालित सारांश (AI उपलब्ध नहीं)',
+  tryAiAgainBtn: 'AI फिर से आज़माएं',
   fixInputsMessage: 'AI सुझाव लेने से पहले वजन या खर्च की सही संख्या दर्ज करें।',
 
   fpoPoolTitle: 'FPO सामूहिक ट्रक पूल',
@@ -382,6 +388,9 @@ export const mr: Record<TranslationKeys, string> = {
   aiChecklistTitle: 'पाठवण्यापूर्वीची तपासणी यादी',
   aiEmptyPrompt: 'या सत्यापित दरांवर जोखीम तपासण्यासाठी "AI सल्ला मिळवा" दाबा.',
   aiErrorPrefix: 'सल्ला उपलब्ध नाही:',
+  aiFriendlyError: 'सल्ला आत्ता लोड होऊ शकला नाही. कृपया पुन्हा प्रयत्न करा.',
+  fallbackSummaryBadge: 'स्वयंचलित सारांश (AI उपलब्ध नाही)',
+  tryAiAgainBtn: 'AI पुन्हा प्रयत्न करा',
   fixInputsMessage: 'AI सल्ला घेण्यापूर्वी वजन किंवा खर्च दुरुस्त करा.',
 
   fpoPoolTitle: 'FPO एकत्र ट्रक पूल',

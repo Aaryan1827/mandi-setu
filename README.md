@@ -36,5 +36,5 @@ npm test
 
 Copy `.env.example` to `.env` for local Vercel serverless testing:
 
-- `GEMINI_API_KEY` (and optional `GEMINI_MODEL`) — used only in `api/advise.ts`.
+- `GEMINI_API_KEY` and `GEMINI_MODELS` (comma-separated, e.g. `gemini-2.5-flash,gemini-2.5-flash-lite`) — used only in `api/advise.ts` with 8s timeout, 700ms retry on 429/503, and deterministic fallback (`src/lib/ruleAdvice.ts`).
 - `DATA_GOV_API_KEY` and `AGMARKNET_RESOURCE_ID` — used only in `api/prices.ts`.

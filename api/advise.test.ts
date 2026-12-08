@@ -57,6 +57,29 @@ const validBody = {
   ],
 };
 
+function makeGeminiOk(summary: string) {
+  return {
+    ok: true,
+    json: async () => ({
+      candidates: [
+        {
+          content: {
+            parts: [
+              {
+                text: JSON.stringify({
+                  summary,
+                  keyRisks: ['Moisture above 12% may attract cuts'],
+                  actionChecklist: ['Verify weighbridge slip'],
+                }),
+              },
+            ],
+          },
+        },
+      ],
+    }),
+  };
+}
+
 describe('/api/advise handler', () => {
   beforeEach(() => {
     resetRateLimiter();
@@ -89,31 +112,17 @@ describe('/api/advise handler', () => {
     expect(mock.getStatus()).toBe(400);
   });
 
-  it('returns 200 with sanitized Gemini response and disclaimer', async () => {
-    const mockFetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        candidates: [
-          {
-            content: {
-              parts: [
-                {
-                  text: JSON.stringify({
-                    summary: 'Indore offers lower transit risk <script>.',
-                    keyRisks: ['Moisture above 12% may attract cuts'],
-                    actionChecklist: ['Verify weighbridge slip'],
-                  }),
-                },
-              ],
-            },
-          },
-        ],
-      }),
-    }) as unknown as typeof fetch;
+  it('returns 200 with source="gemini", model, and sanitized response on primary success', async () => {
+    const mockFetch = vi
+      .fn()
+      .mockResolvedValue(
+        makeGeminiOk('Indore offers lower transit risk <script>.'),
+      ) as unknown as typeof fetch;
 
     const handler = createAdviseHandler({
       fetchFn: mockFetch,
       getApiKey: () => 'test-key',
+      getModels: () => 'gemini-2.5-flash,gemini-2.5-flash-lite',
     });
     const req: ApiRequest = {
       method: 'POST',
@@ -124,33 +133,86 @@ describe('/api/advise handler', () => {
 
     await handler(req, mock.res);
     expect(mock.getStatus()).toBe(200);
-    const body = mock.getBody() as { summary: string; disclaimer: string };
+    const body = mock.getBody() as {
+      source: string;
+      model: string;
+      summary: string;
+      disclaimer: string;
+    };
+    expect(body.source).toBe('gemini');
+    expect(body.model).toBe('gemini-2.5-flash');
     expect(body.summary).not.toContain('<script>');
     expect(body.disclaimer).toContain('never guaranteed');
     expect(mock.getHeaders()['x-content-type-options']).toBe('nosniff');
   });
 
+  it('retries model 1 on 503 after 700ms and falls back to model 2 on second 503', async () => {
+    const sleepFn = vi.fn().mockResolvedValue(undefined);
+    const mockFetch = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 503 })
+      .mockResolvedValueOnce({ ok: false, status: 503 })
+      .mockResolvedValueOnce(
+        makeGeminiOk('Fallback model 2 succeeded.'),
+      ) as unknown as typeof fetch;
+
+    const handler = createAdviseHandler({
+      fetchFn: mockFetch,
+      sleepFn,
+      getApiKey: () => 'test-key',
+      getModels: () => 'gemini-2.5-flash,gemini-2.5-flash-lite',
+    });
+    const mock = createMockRes();
+
+    await handler({ method: 'POST', headers: {}, body: validBody }, mock.res);
+    expect(mock.getStatus()).toBe(200);
+    expect(sleepFn).toHaveBeenCalledWith(700);
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+    const body = mock.getBody() as { source: string; model: string; suggestion: string };
+    expect(body.source).toBe('gemini');
+    expect(body.model).toBe('gemini-2.5-flash-lite');
+    expect(body.suggestion).toBe('Fallback model 2 succeeded.');
+  });
+
+  it('returns 200 rule-based fallback when all models fail (503, timeout, malformed JSON)', async () => {
+    const sleepFn = vi.fn().mockResolvedValue(undefined);
+    const mockFetch = vi
+      .fn()
+      .mockRejectedValueOnce(new DOMException('Aborted', 'AbortError'))
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: '{not-valid-json' }] } }],
+        }),
+      }) as unknown as typeof fetch;
+
+    const handler = createAdviseHandler({
+      fetchFn: mockFetch,
+      sleepFn,
+      getApiKey: () => 'test-key',
+      getModels: () => 'gemini-2.5-flash,gemini-2.5-flash-lite',
+    });
+    const mock = createMockRes();
+
+    await handler({ method: 'POST', headers: {}, body: validBody }, mock.res);
+    expect(mock.getStatus()).toBe(200);
+    const body = mock.getBody() as {
+      source: string;
+      model: string;
+      verifiedFacts: string[];
+      suggestion: string;
+    };
+    expect(body.source).toBe('fallback');
+    expect(body.model).toBe('rule-based');
+    expect(body.verifiedFacts.length).toBeGreaterThan(0);
+    expect(body.suggestion).toContain('Indore Krishi Upaj Mandi');
+    expect(body.suggestion).toContain('not guaranteed');
+  });
+
   it('enforces per-IP rate limiting with 429', async () => {
-    const mockFetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        candidates: [
-          {
-            content: {
-              parts: [
-                {
-                  text: JSON.stringify({
-                    summary: 'Summary text.',
-                    keyRisks: ['Risk 1'],
-                    actionChecklist: ['Step 1'],
-                  }),
-                },
-              ],
-            },
-          },
-        ],
-      }),
-    }) as unknown as typeof fetch;
+    const mockFetch = vi
+      .fn()
+      .mockResolvedValue(makeGeminiOk('Summary text.')) as unknown as typeof fetch;
 
     const handler = createAdviseHandler({
       fetchFn: mockFetch,
@@ -174,19 +236,5 @@ describe('/api/advise handler', () => {
     );
     expect(blocked.getStatus()).toBe(429);
     expect(blocked.getHeaders()['retry-after']).toBeDefined();
-  });
-
-  it('returns 502 when Gemini upstream fails', async () => {
-    const mockFetch = vi
-      .fn()
-      .mockResolvedValue({ ok: false, status: 500 }) as unknown as typeof fetch;
-    const handler = createAdviseHandler({
-      fetchFn: mockFetch,
-      getApiKey: () => 'test-key',
-    });
-    const mock = createMockRes();
-
-    await handler({ method: 'POST', headers: {}, body: validBody }, mock.res);
-    expect(mock.getStatus()).toBe(502);
   });
 });

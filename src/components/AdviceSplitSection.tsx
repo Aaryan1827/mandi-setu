@@ -38,7 +38,9 @@ export function AdviceSplitSection({
   const [advisory, setAdvisory] = useState<AdviseResponsePayload | null>(null);
   const topCard = cards[0];
 
-  async function handleAskAi() {
+  const isFallback = advisory?.source === 'fallback';
+
+  async function handleAskAi(bypassCache = false) {
     if (hasValidationErrors || cards.length === 0) {
       setError(t('fixInputsMessage'));
       return;
@@ -47,31 +49,34 @@ export function AdviceSplitSection({
     setError(null);
 
     try {
-      const result = await fetchAiAdvisory({
-        commodity: crop,
-        language,
-        input: {
-          quantityQuintals: quantity,
-          transportRatePerKmPerQuintal: Math.min(500, Math.max(0, transportCostPerTrip / 100)),
-          handlingCostPerQuintal: Math.min(2000, Math.max(0, handlingPerUnit)),
-          spoilagePercent: 2,
+      const result = await fetchAiAdvisory(
+        {
+          commodity: crop,
+          language,
+          input: {
+            quantityQuintals: quantity,
+            transportRatePerKmPerQuintal: Math.min(500, Math.max(0, transportCostPerTrip / 100)),
+            handlingCostPerQuintal: Math.min(2000, Math.max(0, handlingPerUnit)),
+            spoilagePercent: 2,
+          },
+          farmerNotes,
+          topMarkets: cards.slice(0, 6).map((c) => ({
+            market: `${c.row.market} Mandi`,
+            state: 'Maharashtra',
+            grade: c.row.grade,
+            unit: c.row.unit,
+            modalPricePerQuintal: c.row.modalPrice,
+            distanceKm: c.distanceKm,
+            estimatedNetRealization: c.netRealization,
+            date: c.row.date,
+            source: c.row.source,
+          })),
         },
-        farmerNotes,
-        topMarkets: cards.slice(0, 6).map((c) => ({
-          market: `${c.row.market} Mandi`,
-          state: 'Maharashtra',
-          grade: c.row.grade,
-          unit: c.row.unit,
-          modalPricePerQuintal: c.row.modalPrice,
-          distanceKm: c.distanceKm,
-          estimatedNetRealization: c.netRealization,
-          date: c.row.date,
-          source: c.row.source,
-        })),
-      });
+        { bypassCache },
+      );
       setAdvisory(result);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unknown error');
+    } catch {
+      setError(t('aiFriendlyError'));
     } finally {
       setLoading(false);
     }
@@ -124,12 +129,12 @@ export function AdviceSplitSection({
         )}
       </article>
 
-      {/* AI Suggestion Card */}
+      {/* AI Suggestion / Auto-generated Fallback Card */}
       <article className="rounded-2xl border-2 border-ai bg-ai-bg p-5 shadow-sm">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-ai px-3 py-1 text-base font-bold text-surface">
             <SparkleIcon className="h-4 w-4" />
-            <span>{t('aiBadge')}</span>
+            <span>{isFallback ? t('fallbackSummaryBadge') : t('aiBadge')}</span>
           </span>
           <span className="text-base font-bold text-ai">{t('estimatesNotGuaranteedNote')}</span>
         </div>
@@ -139,7 +144,7 @@ export function AdviceSplitSection({
 
         <button
           type="button"
-          onClick={handleAskAi}
+          onClick={() => handleAskAi(false)}
           disabled={loading}
           className="mt-4 inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-brand px-5 text-base font-bold text-surface hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
         >
@@ -153,7 +158,7 @@ export function AdviceSplitSection({
               role="alert"
               className="rounded-xl border border-deduction bg-deduction-bg p-3.5 text-base font-semibold text-deduction"
             >
-              {t('aiErrorPrefix')} {error}
+              {error}
             </div>
           )}
 
@@ -163,12 +168,27 @@ export function AdviceSplitSection({
 
           {advisory && (
             <div className="space-y-3 rounded-xl border border-ai/30 bg-surface p-4">
-              {advisory.cached && (
-                <span className="inline-block rounded-lg bg-bg px-2.5 py-0.5 text-base font-semibold text-ink-muted">
-                  {t('cachedResultBadge')}
-                </span>
-              )}
-              <p className="text-base leading-relaxed text-ink">{advisory.summary}</p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {advisory.cached && (
+                  <span className="inline-block rounded-lg bg-bg px-2.5 py-0.5 text-base font-semibold text-ink-muted">
+                    {t('cachedResultBadge')}
+                  </span>
+                )}
+                {isFallback && (
+                  <button
+                    type="button"
+                    onClick={() => handleAskAi(true)}
+                    disabled={loading}
+                    className="inline-flex min-h-[48px] items-center gap-1.5 rounded-xl border border-brand bg-surface px-4 text-base font-bold text-brand hover:bg-brand-tint disabled:opacity-60"
+                  >
+                    <SparkleIcon className="h-4 w-4" />
+                    <span>{t('tryAiAgainBtn')}</span>
+                  </button>
+                )}
+              </div>
+              <p className="text-base leading-relaxed text-ink">
+                {advisory.suggestion || advisory.summary}
+              </p>
               {advisory.keyRisks.length > 0 && (
                 <div>
                   <h3 className="text-base font-bold text-ink">{t('aiKeyRisksTitle')}</h3>

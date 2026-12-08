@@ -1,4 +1,4 @@
-import type { AdviseRequestPayload, Language, RealizationInput } from './types';
+import type { AdviseRequestPayload, Language, RealizationInput } from './types.js';
 
 export const INPUT_LIMITS = {
   quantityQuintals: { min: 0.1, max: 5000 },

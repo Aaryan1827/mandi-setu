@@ -18,5 +18,6 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedIndexedAccess": true
   },
-  "include": ["src", "api"]
+  "include": ["src", "api"],
+  "exclude": ["**/*.test.ts", "**/*.test.tsx"]
 }

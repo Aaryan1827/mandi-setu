@@ -1,6 +1,6 @@
-import { validatePriceRow, type PriceRow } from '../src/lib/validate';
-import { sanitizeText } from '../src/lib/validation';
-import { checkRateLimit, getClientIp, type ApiRequest, type ApiResponse } from './_rateLimit';
+import { validatePriceRow, type PriceRow } from '../src/lib/validate.js';
+import { sanitizeText } from '../src/lib/validation.js';
+import { checkRateLimit, getClientIp, type ApiRequest, type ApiResponse } from './_rateLimit.js';
 
 declare const process: { env: Record<string, string | undefined> };
 

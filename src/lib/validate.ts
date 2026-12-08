@@ -1,4 +1,4 @@
-import { parseBoundedNumber, sanitizeText, type ValidationResult } from './validation';
+import { parseBoundedNumber, sanitizeText, type ValidationResult } from './validation.js';
 
 /**
  * Verified or sample market price row from prices.json.

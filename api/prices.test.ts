@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetRateLimiter, type ApiRequest, type ApiResponse } from './_rateLimit';
+import { resetRateLimiter, type ApiRequest, type ApiResponse } from './_rateLimit.js';
 import {
   createPricesHandler,
   normalizeAgmarknetRecords,
   resetPricesCache,
   toIsoDate,
-} from './prices';
+} from './prices.js';
 
 function createMockRes() {
   let statusCode = 200;

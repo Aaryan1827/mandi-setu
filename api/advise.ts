@@ -1,12 +1,12 @@
-import type { AdviseRequestPayload, AdviseResponsePayload, Language } from '../src/lib/types';
-import { sanitizeText, validateAdviseRequest } from '../src/lib/validation';
+import type { AdviseRequestPayload, AdviseResponsePayload, Language } from '../src/lib/types.js';
+import { sanitizeText, validateAdviseRequest } from '../src/lib/validation.js';
 import {
   checkRateLimit,
   getClientIp,
   resetRateLimiter,
   type ApiRequest,
   type ApiResponse,
-} from './_rateLimit';
+} from './_rateLimit.js';
 
 declare const process: { env: Record<string, string | undefined> };
 

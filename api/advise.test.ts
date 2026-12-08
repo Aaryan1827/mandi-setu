@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createAdviseHandler, resetRateLimiter, type ApiRequest, type ApiResponse } from './advise';
+import {
+  createAdviseHandler,
+  resetRateLimiter,
+  type ApiRequest,
+  type ApiResponse,
+} from './advise.js';
 
 function createMockRes() {
   let statusCode = 200;

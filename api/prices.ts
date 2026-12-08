@@ -1,11 +1,15 @@
+import {
+  ALLOWED_COMMODITIES,
+  matchAllowlistedCommodity,
+  type AllowedCommodity,
+} from '../src/lib/commodities.js';
 import { validatePriceRow, type PriceRow } from '../src/lib/validate.js';
 import { sanitizeText } from '../src/lib/validation.js';
 import { checkRateLimit, getClientIp, type ApiRequest, type ApiResponse } from './_rateLimit.js';
 
 declare const process: { env: Record<string, string | undefined> };
 
-export const ALLOWED_COMMODITIES = ['Onion', 'Tomato', 'Soybean'] as const;
-export type AllowedCommodity = (typeof ALLOWED_COMMODITIES)[number];
+export { ALLOWED_COMMODITIES, type AllowedCommodity };
 
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const UPSTREAM_TIMEOUT_MS = 4000;
@@ -65,17 +69,6 @@ export function toIsoDate(raw: unknown): string | null {
   const mm = String(month).padStart(2, '0');
   const dd = String(day).padStart(2, '0');
   return `${year}-${mm}-${dd}`;
-}
-
-function matchAllowlistedCommodity(raw: unknown): AllowedCommodity | null {
-  if (typeof raw !== 'string') return null;
-  const normalized = raw.trim().toLowerCase();
-  for (const item of ALLOWED_COMMODITIES) {
-    if (item.toLowerCase() === normalized) {
-      return item;
-    }
-  }
-  return null;
 }
 
 /**

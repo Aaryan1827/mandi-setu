@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Translator } from '../i18n';
-import type { SupportedCrop } from '../lib/voice';
+import { COMMODITIES, type SupportedCrop } from '../lib/commodities';
 import { CheckIcon } from './Icons';
 
 interface CropSelectorProps {
@@ -9,19 +9,20 @@ interface CropSelectorProps {
   t: Translator;
 }
 
-const CROP_OPTIONS: ReadonlyArray<{
-  id: SupportedCrop;
-  labelKey: 'cropOnionBi' | 'cropTomatoBi' | 'cropSoybeanBi';
-  imageSrc: string;
-  emoji: string;
-}> = [
-  { id: 'Onion', labelKey: 'cropOnionBi', imageSrc: '/crops/onion.webp', emoji: '🧅' },
-  { id: 'Tomato', labelKey: 'cropTomatoBi', imageSrc: '/crops/tomato.webp', emoji: '🍅' },
-  { id: 'Soybean', labelKey: 'cropSoybeanBi', imageSrc: '/crops/soybean.webp', emoji: '🫘' },
-];
+const CROP_LABEL_KEY_MAP: Record<
+  SupportedCrop,
+  'cropOnionBi' | 'cropTomatoBi' | 'cropSoybeanBi' | 'cropMaizeBi' | 'cropCottonBi'
+> = {
+  Onion: 'cropOnionBi',
+  Tomato: 'cropTomatoBi',
+  Soybean: 'cropSoybeanBi',
+  Maize: 'cropMaizeBi',
+  Cotton: 'cropCottonBi',
+};
 
 /**
- * Step 1: Horizontal scroll-snap crop cards with local WebP images, emoji fallback, and non-color-only selection.
+ * Step 1: Horizontal scroll-snap crop cards with local WebP images or accessible emoji fallback,
+ * bilingual Marathi-first labels, and non-color-only selection.
  */
 export function CropSelector({ selectedCrop, onSelectCrop, t }: CropSelectorProps) {
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
@@ -32,11 +33,11 @@ export function CropSelector({ selectedCrop, onSelectCrop, t }: CropSelectorProp
         {t('stepSelectCrop')}
       </h2>
 
-      <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 md:grid md:grid-cols-3 md:overflow-visible">
-        {CROP_OPTIONS.map((crop) => {
+      <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 md:grid md:grid-cols-3 lg:grid-cols-5 md:overflow-visible">
+        {COMMODITIES.map((crop) => {
           const isSelected = selectedCrop === crop.id;
-          const imgFailed = failedImages[crop.id] === true;
-          const label = t(crop.labelKey);
+          const imgFailed = failedImages[crop.id] === true || crop.imagePath === null;
+          const label = t(CROP_LABEL_KEY_MAP[crop.id]);
 
           return (
             <button
@@ -50,27 +51,28 @@ export function CropSelector({ selectedCrop, onSelectCrop, t }: CropSelectorProp
                   : 'border-border bg-surface hover:border-brand/50'
               }`}
             >
-              {imgFailed ? (
+              {imgFailed || !crop.imagePath ? (
                 <span
-                  aria-hidden="true"
-                  className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-bg text-4xl"
+                  role="img"
+                  aria-label={label}
+                  className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-bg text-4xl"
                 >
                   {crop.emoji}
                 </span>
               ) : (
                 <img
-                  src={crop.imageSrc}
+                  src={crop.imagePath}
                   alt={label}
-                  width={80}
-                  height={80}
+                  width={64}
+                  height={64}
                   loading="eager"
                   onError={() => setFailedImages((prev) => ({ ...prev, [crop.id]: true }))}
-                  className="h-20 w-20 shrink-0 rounded-xl object-cover"
+                  className="h-16 w-16 shrink-0 rounded-xl object-cover"
                 />
               )}
 
               <div className="flex flex-1 flex-col gap-1.5">
-                <span className="text-lg font-bold text-ink">{label}</span>
+                <span className="text-base font-bold text-ink">{label}</span>
                 {isSelected && (
                   <span className="inline-flex w-fit items-center gap-1 rounded-full bg-brand px-2.5 py-0.5 text-base font-bold text-surface">
                     <CheckIcon className="h-4 w-4" />

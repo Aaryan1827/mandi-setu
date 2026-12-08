@@ -15,6 +15,8 @@ describe('voice helpers', () => {
       commodity: 'Soybean',
       quantity: 40,
     });
+    expect(parseVoiceTranscript('मका 30')).toEqual({ commodity: 'Maize', quantity: 30 });
+    expect(parseVoiceTranscript('cotton 12')).toEqual({ commodity: 'Cotton', quantity: 12 });
   });
 
   it('ignores quantities outside 1-1000 bounds', () => {

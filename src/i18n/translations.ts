@@ -26,6 +26,10 @@ export const en = {
   cropTomatoBi: 'टोमॅटो • Tomato',
   cropSoybean: 'Soybean',
   cropSoybeanBi: 'सोयाबीन • Soybean',
+  cropMaize: 'Corn (Maize)',
+  cropMaizeBi: 'मका • Corn',
+  cropCotton: 'Cotton',
+  cropCottonBi: 'कापूस • Cotton',
   selectedBadge: 'Selected',
 
   stepWeightLabel: '2. Harvest weight (1–1000 quintals)',
@@ -181,6 +185,10 @@ export const hi: Record<TranslationKeys, string> = {
   cropTomatoBi: 'टमाटर • Tomato',
   cropSoybean: 'सोयाबीन',
   cropSoybeanBi: 'सोयाबीन • Soybean',
+  cropMaize: 'मक्का',
+  cropMaizeBi: 'मक्का • Corn',
+  cropCotton: 'कपास',
+  cropCottonBi: 'कपास • Cotton',
   selectedBadge: 'चयनित',
 
   stepWeightLabel: '2. वजन चुनें (1–1000 क्विंटल)',
@@ -329,6 +337,10 @@ export const mr: Record<TranslationKeys, string> = {
   cropTomatoBi: 'टोमॅटो • Tomato',
   cropSoybean: 'सोयाबीन',
   cropSoybeanBi: 'सोयाबीन • Soybean',
+  cropMaize: 'मका',
+  cropMaizeBi: 'मका • Corn',
+  cropCotton: 'कापूस',
+  cropCottonBi: 'कापूस • Cotton',
   selectedBadge: 'निवडले',
 
   stepWeightLabel: '२. वजन टाका (१–१००० क्विंटल)',

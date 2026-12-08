@@ -1,7 +1,8 @@
-import type { Language } from './types';
-import { parseBoundedNumber, sanitizeText } from './validation';
+import { COMMODITIES, type SupportedCrop } from './commodities.js';
+import type { Language } from './types.js';
+import { parseBoundedNumber, sanitizeText } from './validation.js';
 
-export type SupportedCrop = 'Onion' | 'Tomato' | 'Soybean';
+export type { SupportedCrop };
 
 /**
  * SpeechRecognition minimal interface for browser feature detection without extra dependencies.
@@ -103,12 +104,6 @@ function normalizeDevanagariDigits(input: string): string {
   return out;
 }
 
-const CROP_KEYWORDS: Array<{ crop: SupportedCrop; terms: readonly string[] }> = [
-  { crop: 'Onion', terms: ['onion', 'kanda', 'pyaz', 'कांदा', 'प्याज', 'प्याज़'] },
-  { crop: 'Tomato', terms: ['tomato', 'tamatar', 'टोमॅटो', 'टमाटर'] },
-  { crop: 'Soybean', terms: ['soybean', 'soya', 'soyabean', 'सोयाबीन'] },
-];
-
 /**
  * Parses a transient voice transcript into validated crop and quantity values.
  * Never persists audio or transcript text.
@@ -121,9 +116,9 @@ export function parseVoiceTranscript(rawTranscript: string): {
   if (!clean) return {};
 
   let commodity: SupportedCrop | undefined;
-  for (const entry of CROP_KEYWORDS) {
-    if (entry.terms.some((term) => clean.includes(term))) {
-      commodity = entry.crop;
+  for (const entry of COMMODITIES) {
+    if (entry.voiceTerms.some((term) => clean.includes(term))) {
+      commodity = entry.id;
       break;
     }
   }

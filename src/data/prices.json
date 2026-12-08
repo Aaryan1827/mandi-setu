@@ -396,5 +396,137 @@
     "maxPrice": 4740,
     "date": "2026-12-08",
     "source": "Sample data - replace with Agmarknet"
+  },
+  {
+    "market": "Pune",
+    "commodity": "Maize",
+    "grade": "Yellow / FAQ",
+    "unit": "Quintal (100 kg)",
+    "modalPrice": 2340,
+    "minPrice": 2180,
+    "maxPrice": 2480,
+    "date": "2026-12-08",
+    "source": "Sample data - replace with Agmarknet"
+  },
+  {
+    "market": "Nashik",
+    "commodity": "Maize",
+    "grade": "Yellow / FAQ",
+    "unit": "Quintal (100 kg)",
+    "modalPrice": 2280,
+    "minPrice": 2120,
+    "maxPrice": 2410,
+    "date": "2026-12-08",
+    "source": "Sample data - replace with Agmarknet"
+  },
+  {
+    "market": "Solapur",
+    "commodity": "Maize",
+    "grade": "Yellow / FAQ",
+    "unit": "Quintal (100 kg)",
+    "modalPrice": 2310,
+    "minPrice": 2150,
+    "maxPrice": 2440,
+    "date": "2026-12-07",
+    "source": "Sample data - replace with Agmarknet"
+  },
+  {
+    "market": "Lasalgaon",
+    "commodity": "Maize",
+    "grade": "Yellow / FAQ",
+    "unit": "Quintal (100 kg)",
+    "modalPrice": 2260,
+    "minPrice": 2100,
+    "maxPrice": 2390,
+    "date": "2026-12-08",
+    "source": "Sample data - replace with Agmarknet"
+  },
+  {
+    "market": "Satara",
+    "commodity": "Maize",
+    "grade": "Yellow / FAQ",
+    "unit": "Quintal (100 kg)",
+    "modalPrice": 2370,
+    "minPrice": 2200,
+    "maxPrice": 2510,
+    "date": "2026-12-07",
+    "source": "Sample data - replace with Agmarknet"
+  },
+  {
+    "market": "Kolhapur",
+    "commodity": "Maize",
+    "grade": "Yellow / FAQ",
+    "unit": "Quintal (100 kg)",
+    "modalPrice": 2400,
+    "minPrice": 2240,
+    "maxPrice": 2540,
+    "date": "2026-12-08",
+    "source": "Sample data - replace with Agmarknet"
+  },
+  {
+    "market": "Pune",
+    "commodity": "Cotton",
+    "grade": "Long Staple",
+    "unit": "Quintal (100 kg)",
+    "modalPrice": 7420,
+    "minPrice": 7150,
+    "maxPrice": 7680,
+    "date": "2026-12-08",
+    "source": "Sample data - replace with Agmarknet"
+  },
+  {
+    "market": "Nashik",
+    "commodity": "Cotton",
+    "grade": "Long Staple",
+    "unit": "Quintal (100 kg)",
+    "modalPrice": 7360,
+    "minPrice": 7090,
+    "maxPrice": 7610,
+    "date": "2026-12-08",
+    "source": "Sample data - replace with Agmarknet"
+  },
+  {
+    "market": "Solapur",
+    "commodity": "Cotton",
+    "grade": "Medium Staple",
+    "unit": "Quintal (100 kg)",
+    "modalPrice": 7290,
+    "minPrice": 7020,
+    "maxPrice": 7540,
+    "date": "2026-12-07",
+    "source": "Sample data - replace with Agmarknet"
+  },
+  {
+    "market": "Lasalgaon",
+    "commodity": "Cotton",
+    "grade": "Long Staple",
+    "unit": "Quintal (100 kg)",
+    "modalPrice": 7380,
+    "minPrice": 7110,
+    "maxPrice": 7640,
+    "date": "2026-12-08",
+    "source": "Sample data - replace with Agmarknet"
+  },
+  {
+    "market": "Satara",
+    "commodity": "Cotton",
+    "grade": "Medium Staple",
+    "unit": "Quintal (100 kg)",
+    "modalPrice": 7450,
+    "minPrice": 7180,
+    "maxPrice": 7710,
+    "date": "2026-12-06",
+    "source": "Sample data - replace with Agmarknet"
+  },
+  {
+    "market": "Kolhapur",
+    "commodity": "Cotton",
+    "grade": "Long Staple",
+    "unit": "Quintal (100 kg)",
+    "modalPrice": 7510,
+    "minPrice": 7240,
+    "maxPrice": 7780,
+    "date": "2026-12-08",
+    "source": "Sample data - replace with Agmarknet"
   }
 ]

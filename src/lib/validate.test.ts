@@ -3,8 +3,8 @@ import pricesData from '../data/prices.json';
 import { validateNetRealizationParams, validatePriceRow } from './validate';
 
 describe('validatePriceRow & prices.json', () => {
-  it('validates every row in src/data/prices.json (~36 rows)', () => {
-    expect(pricesData.length).toBe(36);
+  it('validates every row in src/data/prices.json (48 rows across 5 crops)', () => {
+    expect(pricesData.length).toBe(48);
     for (const row of pricesData) {
       const res = validatePriceRow(row);
       expect(res.ok, `Invalid row in prices.json: ${res.errors.join(', ')}`).toBe(true);

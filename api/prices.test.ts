@@ -94,6 +94,34 @@ describe('date conversion & normalization', () => {
       source: 'data.gov.in Agmarknet',
     });
   });
+
+  it('normalizes Maize and Cotton rows accurately', () => {
+    const rows = normalizeAgmarknetRecords([
+      {
+        market: 'Pune',
+        commodity: 'Maize',
+        variety: 'Yellow',
+        modal_price: '2340',
+        min_price: '2180',
+        max_price: '2480',
+        arrival_date: '08/12/2026',
+      },
+      {
+        market: 'Kolhapur',
+        commodity: 'Cotton',
+        variety: 'Long Staple',
+        modal_price: '7510',
+        min_price: '7240',
+        max_price: '7780',
+        arrival_date: '08/12/2026',
+      },
+    ]);
+
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.commodity).toBe('Maize');
+    expect(rows[1]?.commodity).toBe('Cotton');
+    expect(rows[1]?.modalPrice).toBe(7510);
+  });
 });
 
 describe('/api/prices handler', () => {

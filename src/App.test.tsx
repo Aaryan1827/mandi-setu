@@ -149,4 +149,23 @@ describe('MandiSetu redesigned UI', () => {
       await screen.findByText('Live: data.gov.in Agmarknet - updated 2026-12-08'),
     ).toBeInTheDocument();
   });
+
+  it('renders Corn (Maize) and Cotton crop cards and allows keyboard/button selection', () => {
+    render(<App />);
+    const cornBtn = screen.getByRole('button', { name: /मका • Corn/i });
+    const cottonBtn = screen.getByRole('button', { name: /कापूस • Cotton/i });
+
+    expect(cornBtn).toBeInTheDocument();
+    expect(cottonBtn).toBeInTheDocument();
+
+    cornBtn.focus();
+    expect(cornBtn).toHaveFocus();
+    fireEvent.click(cornBtn);
+    expect(cornBtn).toHaveAttribute('aria-pressed', 'true');
+
+    cottonBtn.focus();
+    expect(cottonBtn).toHaveFocus();
+    fireEvent.click(cottonBtn);
+    expect(cottonBtn).toHaveAttribute('aria-pressed', 'true');
+  });
 });

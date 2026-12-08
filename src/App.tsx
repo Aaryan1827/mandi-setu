@@ -1,118 +1,258 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { HarvestInputForm, type FormValues } from './components/HarvestInputForm';
+import { AdviceSplitSection } from './components/AdviceSplitSection';
+import { CropSelector } from './components/CropSelector';
 import { Header } from './components/Header';
-import { MandiComparisonTable } from './components/MandiComparisonTable';
-import { RealizationSummary } from './components/RealizationSummary';
-import { getAvailableCommodities, getQuotesByCommodity } from './data/mandis';
-import { getTranslations } from './i18n';
-import { rankMandiRealizations } from './lib/realization';
+import { ShieldIcon } from './components/Icons';
+import { MandiResultCard } from './components/MandiResultCard';
+import { TabNav, type AppTab } from './components/TabNav';
+import { VoiceMicFab } from './components/VoiceMicFab';
+import {
+  MAX_WEIGHT_QTL,
+  MIN_WEIGHT_QTL,
+  WeightStepper,
+  type LogisticsInputs,
+} from './components/WeightStepper';
+import { createPluralTranslator, createTranslator } from './i18n';
+import { formatInr } from './lib/format';
+import {
+  buildMandiCards,
+  getGradesForCrop,
+  type MandiCardViewModel,
+  type VillageHub,
+} from './lib/marketCatalog';
 import type { Language } from './lib/types';
 import { useDebouncedValue } from './lib/useDebouncedValue';
-import { INPUT_LIMITS, sanitizeText, validateRealizationInput } from './lib/validation';
+import { usePrices } from './lib/usePrices';
+import { validateNetRealizationParams } from './lib/validate';
+import { isSpeechSynthesisSupported, speakText, type SupportedCrop } from './lib/voice';
 
-const AiAdvisorPanel = lazy(() => import('./components/AiAdvisorPanel'));
-
-const COMMODITIES = getAvailableCommodities();
+const GroupPoolTab = lazy(() => import('./components/GroupPoolTab'));
+const MySalesTab = lazy(() => import('./components/MySalesTab'));
 
 /**
- * Root MandiSetu application component.
+ * Root MandiSetu application: Marathi-first, mobile-first farmer market intelligence.
  */
 export function App() {
-  const [language, setLanguage] = useState<Language>('en');
-  const [formValues, setFormValues] = useState<FormValues>({
-    commodity: COMMODITIES[0] ?? 'Wheat',
-    quantityQuintals: '20',
-    transportRatePerKmPerQuintal: '3.5',
-    handlingCostPerQuintal: '30',
-    spoilagePercent: '2',
+  const [language, setLanguage] = useState<Language>('mr');
+  const [activeTab, setActiveTab] = useState<AppTab>('rates');
+  const [village, setVillage] = useState<VillageHub>('niphad');
+  const [crop, setCrop] = useState<SupportedCrop>('Onion');
+  const [inputs, setInputs] = useState<LogisticsInputs>({
+    quantity: 10,
+    grade: 'ALL',
+    transportCostPerTrip: 2500,
+    handlingPerUnit: 25,
+    commissionPercent: 2,
+    truckCapacity: 50,
     farmerNotes: '',
   });
 
-  const t = useMemo(() => getTranslations(language), [language]);
-  const debouncedValues = useDebouncedValue(formValues, 200);
+  const t = useMemo(() => createTranslator(language), [language]);
+  const tPlural = useMemo(() => createPluralTranslator(language), [language]);
+  const speechSupported = isSpeechSynthesisSupported();
+  const debouncedInputs = useDebouncedValue(inputs, 150);
+  const priceFeed = usePrices(crop);
 
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
 
-  function handleFieldChange<K extends keyof FormValues>(field: K, value: FormValues[K]) {
-    setFormValues((prev) => ({ ...prev, [field]: value }));
+  const grades = useMemo(() => getGradesForCrop(crop, priceFeed.rows), [crop, priceFeed.rows]);
+
+  const isWeightInRange =
+    Number.isFinite(debouncedInputs.quantity) &&
+    debouncedInputs.quantity >= MIN_WEIGHT_QTL &&
+    debouncedInputs.quantity <= MAX_WEIGHT_QTL;
+
+  const paramValidation = useMemo(
+    () =>
+      validateNetRealizationParams({
+        quantity: isWeightInRange ? debouncedInputs.quantity : 0,
+        truckCapacity: debouncedInputs.truckCapacity,
+        transportCostPerTrip: debouncedInputs.transportCostPerTrip,
+        handlingPerUnit: debouncedInputs.handlingPerUnit,
+        commissionPercent: debouncedInputs.commissionPercent,
+      }),
+    [debouncedInputs, isWeightInRange],
+  );
+
+  const { cards, excludedMarkets } = useMemo(() => {
+    if (!isWeightInRange || !paramValidation.ok || !paramValidation.value) {
+      return { cards: [], excludedMarkets: [] };
+    }
+    return buildMandiCards({
+      crop,
+      grade: debouncedInputs.grade,
+      village,
+      params: paramValidation.value,
+      sourceRows: priceFeed.rows,
+    });
+  }, [crop, debouncedInputs.grade, village, isWeightInRange, paramValidation, priceFeed.rows]);
+
+  function handleInputChange<K extends keyof LogisticsInputs>(field: K, value: LogisticsInputs[K]) {
+    setInputs((prev) => ({ ...prev, [field]: value }));
   }
 
-  const validation = useMemo(
-    () =>
-      validateRealizationInput({
-        quantityQuintals: debouncedValues.quantityQuintals,
-        transportRatePerKmPerQuintal: debouncedValues.transportRatePerKmPerQuintal,
-        handlingCostPerQuintal: debouncedValues.handlingCostPerQuintal,
-        spoilagePercent: debouncedValues.spoilagePercent,
-      }),
-    [debouncedValues],
-  );
+  function handleCropChange(nextCrop: SupportedCrop) {
+    setCrop(nextCrop);
+    setInputs((prev) => ({ ...prev, grade: 'ALL' }));
+  }
 
-  const rankedResults = useMemo(() => {
-    if (!validation.ok || !validation.value) {
-      return [];
+  function handleSpeakCard(card: MandiCardViewModel) {
+    const summary = `${card.row.market} ${t('mandiSuffix')}, ${card.distanceKm} ${t('distanceUnit')}. ${t('takeHomeLabel')} ${formatInr(card.netRealization, language)}. ${t('estimatesNotGuaranteedNote')}`;
+    speakText(summary, language);
+  }
+
+  function handleSpeakOverview() {
+    const top = cards[0];
+    if (top) {
+      handleSpeakCard(top);
+    } else {
+      speakText(t('appTagline'), language);
     }
-    const quotes = getQuotesByCommodity(debouncedValues.commodity);
-    return rankMandiRealizations(quotes, validation.value);
-  }, [debouncedValues.commodity, validation]);
+  }
 
-  const sanitizedNotes = useMemo(
-    () => sanitizeText(debouncedValues.farmerNotes, INPUT_LIMITS.farmerNotesMaxLength),
-    [debouncedValues.farmerNotes],
-  );
+  function handleVoiceParsed(parsed: { commodity?: SupportedCrop; quantity?: number }) {
+    if (parsed.commodity) {
+      handleCropChange(parsed.commodity);
+    }
+    if (parsed.quantity !== undefined) {
+      handleInputChange('quantity', parsed.quantity);
+    }
+  }
+
+  const dataSourceBadgeText =
+    priceFeed.mode === 'live'
+      ? t('liveDataBadge').replace('{date}', priceFeed.updatedDate || '—')
+      : t('offlineDataBadge');
 
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-900">
+    <div className="min-h-screen bg-bg pb-[calc(var(--bottom-nav-height)+var(--fab-clearance)+env(safe-area-inset-bottom))] text-ink md:pb-[calc(var(--fab-clearance)+env(safe-area-inset-bottom))]">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-emerald-900 focus:px-4 focus:py-2 focus:text-base focus:font-semibold focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-brand focus:px-4 focus:py-3 focus:text-base focus:font-bold focus:text-surface"
       >
-        {t.skipToContent}
+        {t('skipToContent')}
       </a>
 
-      <Header language={language} onLanguageChange={setLanguage} t={t} />
+      <Header
+        language={language}
+        village={village}
+        speechSupported={speechSupported}
+        onLanguageChange={setLanguage}
+        onVillageChange={setVillage}
+        onSpeakOverview={handleSpeakOverview}
+        t={t}
+      />
 
-      <main id="main-content" className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
-        <HarvestInputForm
-          values={formValues}
-          commodities={COMMODITIES}
-          validationErrors={validation.errors}
-          onChange={handleFieldChange}
-          t={t}
-        />
+      <TabNav activeTab={activeTab} onSelectTab={setActiveTab} t={t} />
 
-        <RealizationSummary topResult={rankedResults[0]} language={language} t={t} />
+      <main id="main-content" className="mx-auto max-w-5xl space-y-6 px-4 py-5 sm:px-6">
+        {activeTab === 'rates' && (
+          <>
+            <CropSelector selectedCrop={crop} onSelectCrop={handleCropChange} t={t} />
 
-        {rankedResults.length > 0 && (
-          <MandiComparisonTable results={rankedResults} language={language} t={t} />
+            <WeightStepper
+              inputs={inputs}
+              grades={grades}
+              validationErrors={paramValidation.errors}
+              onChange={handleInputChange}
+              t={t}
+            />
+
+            <section aria-labelledby="results-heading" aria-live="polite" className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="results-heading" className="text-xl font-bold text-ink">
+                  {t('resultsHeading')}
+                </h2>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-base font-bold ${
+                      priceFeed.mode === 'live'
+                        ? 'border-verified bg-verified-bg text-verified'
+                        : 'border-border bg-surface text-ink-muted'
+                    }`}
+                  >
+                    <ShieldIcon className="h-4 w-4" />
+                    <span>{dataSourceBadgeText}</span>
+                  </span>
+                  <span className="text-base font-semibold text-ink-muted">
+                    {t('estimatesNotGuaranteedNote')}
+                  </span>
+                </div>
+              </div>
+
+              {excludedMarkets.length > 0 && (
+                <p className="rounded-xl border border-border bg-surface px-3.5 py-2 text-base text-ink-muted">
+                  {t('excludedMarketsNote').replace(
+                    '{markets}',
+                    `${excludedMarkets.join(', ')} (${t('distanceUnavailable')})`,
+                  )}
+                </p>
+              )}
+
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {cards.map((card, index) => (
+                  <MandiResultCard
+                    key={card.id}
+                    card={card}
+                    quantity={debouncedInputs.quantity}
+                    isBest={index === 0}
+                    language={language}
+                    speechSupported={speechSupported}
+                    onListen={handleSpeakCard}
+                    t={t}
+                    tPlural={tPlural}
+                  />
+                ))}
+              </div>
+            </section>
+
+            <AdviceSplitSection
+              crop={crop}
+              language={language}
+              quantity={debouncedInputs.quantity}
+              transportCostPerTrip={debouncedInputs.transportCostPerTrip}
+              handlingPerUnit={debouncedInputs.handlingPerUnit}
+              farmerNotes={debouncedInputs.farmerNotes}
+              cards={cards}
+              hasValidationErrors={!isWeightInRange || !paramValidation.ok}
+              t={t}
+            />
+          </>
         )}
 
-        {validation.ok && validation.value && (
+        {activeTab === 'pool' && (
           <Suspense
             fallback={
-              <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-6 text-base text-stone-800">
-                {t.loadingAiButton}
+              <div className="rounded-2xl border border-border bg-surface p-6 text-base font-semibold text-ink-muted">
+                {t('loadingTabMessage')}
               </div>
             }
           >
-            <AiAdvisorPanel
-              commodity={debouncedValues.commodity}
-              language={language}
-              input={validation.value}
-              farmerNotes={sanitizedNotes}
-              results={rankedResults}
-              hasValidationErrors={!validation.ok}
-              t={t}
-            />
+            <GroupPoolTab topCard={cards[0]} language={language} t={t} />
+          </Suspense>
+        )}
+
+        {activeTab === 'orders' && (
+          <Suspense
+            fallback={
+              <div className="rounded-2xl border border-border bg-surface p-6 text-base font-semibold text-ink-muted">
+                {t('loadingTabMessage')}
+              </div>
+            }
+          >
+            <MySalesTab t={t} />
           </Suspense>
         )}
       </main>
 
-      <footer className="mx-auto max-w-6xl px-4 py-6 text-base text-stone-700 sm:px-6">
-        {t.estimateDisclaimer}
+      <footer className="mx-auto max-w-5xl px-4 py-4 text-base text-ink-muted sm:px-6">
+        {t('footerDisclaimer')}
       </footer>
+
+      <VoiceMicFab language={language} onVoiceResult={handleVoiceParsed} t={t} />
     </div>
   );
 }

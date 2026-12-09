@@ -9,7 +9,7 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx}', 'api/**/*.test.ts'],
     coverage: {
       provider: 'v8',
-      include: ['src/lib/**/*.ts', 'api/**/*.ts'],
+      include: ['src/lib/**/*.ts', 'src/hooks/**/*.ts', 'api/**/*.ts'],
       exclude: ['**/*.test.ts', '**/*.test.tsx', '**/types.ts'],
       thresholds: {
         lines: 80,

@@ -2,14 +2,14 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const RELATIVE_SPECIFIER_RE = /(?:import|export)\s+(?:type\s+)?[\s\S]*?from\s+['"](\.[^'"]+)['"]/g;
+const RELATIVE_SPECIFIER_RE = /\bfrom\s+['"](\.[^'"]+)['"]/g;
 const BROWSER_ONLY_PATTERNS = [
   /\bwindow\b/,
   /\bdocument\b/,
   /import\.meta\.env/,
   /from\s+['"]react/,
   /\.css['"]/,
-  /\.json['"](?!\s*with\s*\{\s*type:\s*['"]json['"]\s*\})/,
+  /\.json['"]/,
 ];
 
 function collectServerFilesAndImports(rootDir: string): {
@@ -48,8 +48,7 @@ function collectServerFilesAndImports(rootDir: string): {
 
 describe('Vercel ESM serverless import hygiene', () => {
   it('requires .js extension on all relative imports in api/ and transitive src/ dependencies', () => {
-    const rootDir = process.cwd();
-    const { missingExtension } = collectServerFilesAndImports(rootDir);
+    const { missingExtension } = collectServerFilesAndImports(process.cwd());
     expect(missingExtension).toEqual([]);
   });
 

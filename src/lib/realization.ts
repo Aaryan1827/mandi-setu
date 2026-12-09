@@ -1,12 +1,28 @@
-import type { RealizationInput, RealizationResult, VerifiedMandiQuote } from './types';
+/**
+ * Legacy net-realization calculation helpers with spoilage adjustment.
+ */
+import { VALIDATION_BOUNDS } from '../config/constants.js';
+import type { RealizationInput, RealizationResult, VerifiedMandiQuote } from '../types/index.js';
 
 function roundTo2(value: number): number {
-  return Math.round(value * 100) / 100;
+  return Math.round(value * VALIDATION_BOUNDS.roundFactor) / VALIDATION_BOUNDS.roundFactor;
+}
+
+function computeNetForPrice(
+  effectiveQty: number,
+  pricePerQuintal: number,
+  quote: VerifiedMandiQuote,
+  input: RealizationInput,
+): number {
+  const gross = effectiveQty * pricePerQuintal;
+  const fee = gross * (quote.mandiFeePercent / VALIDATION_BOUNDS.percentDivisor);
+  const transport = input.quantityQuintals * quote.distanceKm * input.transportRatePerKmPerQuintal;
+  const handling = input.quantityQuintals * input.handlingCostPerQuintal;
+  return roundTo2(gross - fee - transport - handling);
 }
 
 /**
  * Computes estimated net realization for a single verified mandi quote.
- * Spoilage reduces saleable quantity, while transport and handling apply to the full loaded quantity.
  *
  * @param quote - Verified mandi price quote with fee and distance metadata.
  * @param input - Farmer-supplied quantity and logistics assumptions.
@@ -17,28 +33,18 @@ export function calculateNetRealization(
   input: RealizationInput,
 ): RealizationResult {
   const effectiveQuantityQuintals = roundTo2(
-    input.quantityQuintals * (1 - input.spoilagePercent / 100),
+    input.quantityQuintals * (1 - input.spoilagePercent / VALIDATION_BOUNDS.percentDivisor),
   );
-
-  const computeNetForPrice = (pricePerQuintal: number): number => {
-    const gross = effectiveQuantityQuintals * pricePerQuintal;
-    const fee = gross * (quote.mandiFeePercent / 100);
-    const transport =
-      input.quantityQuintals * quote.distanceKm * input.transportRatePerKmPerQuintal;
-    const handling = input.quantityQuintals * input.handlingCostPerQuintal;
-    return roundTo2(gross - fee - transport - handling);
-  };
-
   const grossRevenue = roundTo2(effectiveQuantityQuintals * quote.modalPricePerQuintal);
-  const mandiDeduction = roundTo2(grossRevenue * (quote.mandiFeePercent / 100));
+  const mandiDeduction = roundTo2(
+    grossRevenue * (quote.mandiFeePercent / VALIDATION_BOUNDS.percentDivisor),
+  );
   const transportCost = roundTo2(
     input.quantityQuintals * quote.distanceKm * input.transportRatePerKmPerQuintal,
   );
   const handlingCost = roundTo2(input.quantityQuintals * input.handlingCostPerQuintal);
   const totalCosts = roundTo2(mandiDeduction + transportCost + handlingCost);
   const estimatedNetRealization = roundTo2(grossRevenue - totalCosts);
-  const minEstimatedNet = computeNetForPrice(quote.minPricePerQuintal);
-  const maxEstimatedNet = computeNetForPrice(quote.maxPricePerQuintal);
   const netPerQuintal =
     input.quantityQuintals > 0 ? roundTo2(estimatedNetRealization / input.quantityQuintals) : 0;
 
@@ -51,15 +57,24 @@ export function calculateNetRealization(
     handlingCost,
     totalCosts,
     estimatedNetRealization,
-    minEstimatedNet,
-    maxEstimatedNet,
+    minEstimatedNet: computeNetForPrice(
+      effectiveQuantityQuintals,
+      quote.minPricePerQuintal,
+      quote,
+      input,
+    ),
+    maxEstimatedNet: computeNetForPrice(
+      effectiveQuantityQuintals,
+      quote.maxPricePerQuintal,
+      quote,
+      input,
+    ),
     netPerQuintal,
   };
 }
 
 /**
- * Calculates and sorts net realization across multiple verified mandi quotes
- * from highest estimated net realization to lowest.
+ * Calculates and sorts net realization across multiple verified mandi quotes.
  *
  * @param quotes - Array of verified mandi quotes.
  * @param input - Farmer-supplied quantity and logistics assumptions.

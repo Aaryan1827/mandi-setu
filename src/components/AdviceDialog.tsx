@@ -1,5 +1,8 @@
+/**
+ * Accessible bottom sheet on mobile / centered dialog on desktop with focus trap and Esc close.
+ */
 import { useEffect, useRef, type ReactNode } from 'react';
-import type { Translator } from '../i18n';
+import type { Translator } from '../i18n/index.js';
 
 interface AdviceDialogProps {
   open: boolean;
@@ -12,46 +15,39 @@ interface AdviceDialogProps {
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+function trapFocusTab(e: KeyboardEvent, container: HTMLDivElement | null): void {
+  if (!container) return;
+  const focusables = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+  if (focusables.length === 0) return;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault();
+    last?.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first?.focus();
+  }
+}
+
 /**
- * Accessible bottom sheet on mobile / centered dialog on desktop.
- * Implements focus trap, Esc-to-close, and restores focus to the trigger element on close.
+ * Renders an accessible modal dialog restoring focus to the trigger element when closed.
  */
-export function AdviceDialog({ open, onClose, title, children, t }: AdviceDialogProps) {
+export default function AdviceDialog({ open, onClose, title, children, t }: AdviceDialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
     previousFocusRef.current = document.activeElement as HTMLElement | null;
-
-    const container = dialogRef.current;
-    if (container) {
-      const firstFocusable = container.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
-      firstFocusable?.focus();
-    }
+    dialogRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)?.focus();
 
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
-        return;
-      }
-
-      if (e.key === 'Tab' && dialogRef.current) {
-        const focusables = Array.from(
-          dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-        );
-        if (focusables.length === 0) return;
-
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last?.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first?.focus();
-        }
+      } else if (e.key === 'Tab') {
+        trapFocusTab(e, dialogRef.current);
       }
     }
 
@@ -62,17 +58,13 @@ export function AdviceDialog({ open, onClose, title, children, t }: AdviceDialog
     };
   }, [open, onClose]);
 
-  if (!open) {
-    return null;
-  }
+  if (!open) return null;
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 p-0 md:items-center md:p-4"
       onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          onClose();
-        }
+        if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
@@ -94,12 +86,8 @@ export function AdviceDialog({ open, onClose, title, children, t }: AdviceDialog
             {t('aiDialogCloseBtn')}
           </button>
         </div>
-
-        {children}
         {children}
       </div>
     </div>
   );
 }
-
-export default AdviceDialog;

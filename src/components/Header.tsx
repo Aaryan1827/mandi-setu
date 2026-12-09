@@ -1,10 +1,14 @@
+/**
+ * Brand-green header with engraving sketch backdrop, logo, village hub selector,
+ * Live Rates status chip, Marathi/Hindi/English toggle, and speech button.
+ */
 import { useState } from 'react';
-import type { Translator } from '../i18n';
-import type { VillageHub } from '../lib/marketCatalog';
-import type { Language } from '../lib/types';
-import type { PriceSourceMode } from '../lib/usePrices';
-import { HeaderSketchBg } from './HeaderSketchBg';
-import { LogoMark, MapPinIcon, VolumeIcon } from './Icons';
+import type { PriceSourceMode } from '../hooks/usePrices.js';
+import type { Translator } from '../i18n/index.js';
+import type { VillageHub } from '../lib/marketCatalog.js';
+import type { Language } from '../types/index.js';
+import { HeaderSketchBg } from './HeaderSketchBg.js';
+import { LogoMark, MapPinIcon, VolumeIcon } from './Icons.js';
 
 interface HeaderProps {
   language: Language;
@@ -28,23 +32,59 @@ const LANG_OPTIONS: ReadonlyArray<{
   { code: 'en', labelKey: 'languageEn' },
 ];
 
-/**
- * Brand-green header with decorative sketch backdrop, bilingual title,
- * village selector, Live Rates status chip, language toggle, and speech button.
- */
-export function Header({
+function LanguageSwitch({
   language,
-  village,
-  speechSupported,
-  priceMode,
-  priceUpdatedDate,
-  todayIsoDate,
   onLanguageChange,
-  onVillageChange,
-  onSpeakOverview,
   t,
-}: HeaderProps) {
+}: {
+  language: Language;
+  onLanguageChange: (lang: Language) => void;
+  t: Translator;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={t('languageLabel')}
+      className="inline-flex rounded-2xl border border-surface/30 bg-brand/70 p-1"
+    >
+      {LANG_OPTIONS.map((opt) => {
+        const active = language === opt.code;
+        return (
+          <button
+            key={opt.code}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onLanguageChange(opt.code)}
+            className={`min-h-[48px] min-w-[52px] rounded-xl px-3 text-base font-bold transition ${
+              active ? 'bg-surface text-brand shadow-xs' : 'text-surface hover:bg-surface/15'
+            }`}
+          >
+            {t(opt.labelKey)}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Renders the main brand header with decorative sketch lines and status chip.
+ */
+export function Header(props: HeaderProps) {
+  const {
+    language,
+    village,
+    speechSupported,
+    priceMode,
+    priceUpdatedDate,
+    todayIsoDate,
+    onLanguageChange,
+    onVillageChange,
+    onSpeakOverview,
+    t,
+  } = props;
   const [logoFailed, setLogoFailed] = useState(false);
+
   const isLiveToday = priceMode === 'live' && priceUpdatedDate === todayIsoDate;
   const chipLabel =
     priceMode === 'live'
@@ -56,7 +96,6 @@ export function Header({
   return (
     <header className="relative overflow-hidden bg-header text-surface shadow-sm">
       <HeaderSketchBg />
-
       <div className="relative z-10 mx-auto flex max-w-5xl flex-col gap-3 px-4 py-4 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -82,31 +121,7 @@ export function Header({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div
-              role="group"
-              aria-label={t('languageLabel')}
-              className="inline-flex rounded-2xl border border-surface/30 bg-brand/70 p-1"
-            >
-              {LANG_OPTIONS.map((opt) => {
-                const active = language === opt.code;
-                return (
-                  <button
-                    key={opt.code}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => onLanguageChange(opt.code)}
-                    className={`min-h-[48px] min-w-[52px] rounded-xl px-3 text-base font-bold transition ${
-                      active
-                        ? 'bg-surface text-brand shadow-xs'
-                        : 'text-surface hover:bg-surface/15'
-                    }`}
-                  >
-                    {t(opt.labelKey)}
-                  </button>
-                );
-              })}
-            </div>
-
+            <LanguageSwitch language={language} onLanguageChange={onLanguageChange} t={t} />
             {speechSupported && (
               <button
                 type="button"
@@ -133,8 +148,8 @@ export function Header({
               id="village-select"
               value={village}
               onChange={(e) => {
-                const val = e.target.value;
-                onVillageChange(val === 'pune' ? 'pune' : val === 'satara' ? 'satara' : 'niphad');
+                const v = e.target.value;
+                onVillageChange(v === 'pune' ? 'pune' : v === 'satara' ? 'satara' : 'niphad');
               }}
               className="min-h-[48px] rounded-xl border border-surface/40 bg-surface px-3 py-1.5 text-base font-semibold text-ink"
             >
@@ -143,7 +158,6 @@ export function Header({
               <option value="satara">{t('villageSatara')}</option>
             </select>
           </div>
-
           <span
             data-testid="rates-status-chip"
             className={`inline-flex min-h-[36px] items-center gap-2 rounded-full border px-3 py-1 text-base font-bold ${

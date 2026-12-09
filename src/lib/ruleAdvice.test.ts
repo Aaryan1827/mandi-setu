@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildRuleAdvice } from './ruleAdvice.js';
-import type { AdviseRequestPayload } from './types.js';
+import type { AdviseRequestPayload } from '../types/index.js';
 
 const basePayload: AdviseRequestPayload = {
   commodity: 'Onion',

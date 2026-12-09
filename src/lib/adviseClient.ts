@@ -1,4 +1,7 @@
-import type { AdviseRequestPayload, AdviseResponsePayload } from './types';
+/**
+ * Client-side advisory fetcher with in-memory + sessionStorage caching for Gemini responses only.
+ */
+import type { AdviseRequestPayload, AdviseResponsePayload } from '../types/index.js';
 
 const SESSION_STORAGE_PREFIX = 'mandisetu:advise:';
 const memoryCache = new Map<string, AdviseResponsePayload>();
@@ -36,25 +39,16 @@ function writeToSessionStorage(key: string, value: AdviseResponsePayload): void 
 }
 
 /**
- * Requests AI advisory from /api/advise with in-memory and sessionStorage caching
- * for successful Gemini responses only. Fallback responses are never cached.
- *
- * @param payload - Validated advisory request payload.
- * @param options - Optional bypassCache flag for explicit retry.
- * @returns Structured AI or deterministic fallback advisory response.
+ * Requests AI advisory from /api/advise, caching only successful Gemini responses.
  */
 export async function fetchAiAdvisory(
   payload: AdviseRequestPayload,
   options: { bypassCache?: boolean } = {},
 ): Promise<AdviseResponsePayload> {
   const key = buildCacheKey(payload);
-
   if (!options.bypassCache) {
     const memHit = memoryCache.get(key);
-    if (memHit && memHit.source === 'gemini') {
-      return { ...memHit, cached: true };
-    }
-
+    if (memHit && memHit.source === 'gemini') return { ...memHit, cached: true };
     const sessionHit = readFromSessionStorage(key);
     if (sessionHit) {
       memoryCache.set(key, sessionHit);
@@ -67,10 +61,7 @@ export async function fetchAiAdvisory(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
-
-  if (!response.ok) {
-    throw new Error('ADVISE_REQUEST_FAILED');
-  }
+  if (!response.ok) throw new Error('ADVISE_REQUEST_FAILED');
 
   const data = (await response.json()) as AdviseResponsePayload;
   if (data.source === 'gemini') {

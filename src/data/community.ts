@@ -1,79 +1,69 @@
-export interface VerifiedBuyerItem {
-  id: string;
-  name: string;
-  location: string;
-  crops: string;
-  indicativePrice: string;
-  capacityRange: string;
-  paymentTerms: string;
-}
-
-export interface MockOrderItem {
-  id: string;
-  lotCode: string;
-  crop: string;
-  quantityQuintals: number;
-  market: string;
-  status: 'dispatched' | 'weighed' | 'settled';
-  updatedAt: string;
-}
+/**
+ * Demo buyer directory and initial mock order items for Group Pool and My Sales tabs.
+ */
+import type { SellingRequest, VerifiedBuyerItem } from '../types/index.js';
 
 export const SAMPLE_BUYERS: readonly VerifiedBuyerItem[] = [
   {
     id: 'buyer-sahyadri',
     name: 'Sahyadri Agro FPO Procurement',
     location: 'Nashik / Mohadi',
-    crops: 'Onion, Tomato',
-    indicativePrice: '₹2,520 – ₹2,780 / qtl',
-    capacityRange: '5 – 120 qtl',
+    crops: ['Onion', 'Tomato', 'Maize'],
+    minQuintals: 5,
+    maxQuintals: 150,
+    indicativePrice: '₹2,300 – ₹2,780 / qtl',
     paymentTerms: 'NEFT within 48 hrs',
+    verificationCriteria: 'Demo verification: FPO registration, GST, and mandi license checked.',
   },
   {
     id: 'buyer-pune-fresh',
     name: 'Deccan Cold Chain Traders',
     location: 'Market Yard, Pune',
-    crops: 'Tomato, Onion',
+    crops: ['Tomato', 'Onion'],
+    minQuintals: 1,
+    maxQuintals: 80,
     indicativePrice: '₹1,950 – ₹2,400 / qtl',
-    capacityRange: '10 – 80 qtl',
     paymentTerms: 'UPI / IMPS same day',
+    verificationCriteria: 'Demo verification: APMC trader pass and bank settlement history.',
   },
   {
     id: 'buyer-kolhapur-oil',
-    name: 'Panchganga Oilseed Mill',
+    name: 'Panchganga Oilseed & Cotton Mill',
     location: 'Kolhapur MIDC',
-    crops: 'Soybean',
-    indicativePrice: '₹4,680 – ₹4,890 / qtl',
-    capacityRange: '15 – 250 qtl',
+    crops: ['Soybean', 'Cotton', 'Maize'],
+    minQuintals: 5,
+    maxQuintals: 500,
+    indicativePrice: '₹2,350 – ₹7,550 / qtl',
     paymentTerms: 'Bank transfer 24 hrs',
+    verificationCriteria: 'Demo verification: Mill factory license and e-NAM trader ID.',
   },
 ];
 
-export const SAMPLE_ORDERS: readonly MockOrderItem[] = [
+export const INITIAL_DEMO_ORDERS: readonly SellingRequest[] = [
   {
-    id: 'ord-101',
-    lotCode: 'MS-2026-104',
-    crop: 'Onion (Grade A)',
-    quantityQuintals: 18,
-    market: 'Lasalgaon Mandi',
-    status: 'settled',
-    updatedAt: '2026-12-06',
-  },
-  {
-    id: 'ord-102',
-    lotCode: 'MS-2026-119',
-    crop: 'Soybean (FAQ)',
-    quantityQuintals: 25,
-    market: 'Pune Mandi',
-    status: 'weighed',
-    updatedAt: '2026-12-08',
-  },
-  {
-    id: 'ord-103',
-    lotCode: 'MS-2026-127',
-    crop: 'Tomato (Grade A)',
-    quantityQuintals: 10,
-    market: 'Nashik Mandi',
-    status: 'dispatched',
-    updatedAt: '2026-12-08',
+    id: 'DEMO-104',
+    crop: 'Onion',
+    quantity: 18,
+    targetMandi: 'Lasalgaon Mandi',
+    channel: 'pool',
+    buyerName: 'Sahyadri Agro FPO Procurement',
+    estimatedNet: 44100,
+    status: 'paid',
+    createdAt: '2026-12-06',
+    provenance: {
+      commodity: 'Onion',
+      grade: 'Grade A',
+      unit: 'Quintal (100 kg)',
+      date: '2026-12-06',
+      source: 'Sample data - replace with Agmarknet',
+    },
+    activityLog: [
+      {
+        id: 'act-1',
+        timestamp: '2026-12-06',
+        message: 'Sample settled demo order',
+        actor: 'buyer',
+      },
+    ],
   },
 ];

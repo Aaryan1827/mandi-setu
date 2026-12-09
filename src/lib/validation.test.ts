@@ -36,7 +36,7 @@ describe('validateRealizationInput', () => {
       spoilagePercent: INPUT_LIMITS.spoilagePercent.max + 1,
     });
     expect(res.ok).toBe(false);
-    expect(res.errors.length).toBe(4);
+    expect(res.errors).toHaveLength(4);
   });
 });
 

@@ -4,7 +4,7 @@ import { validateNetRealizationParams, validatePriceRow } from './validate';
 
 describe('validatePriceRow & prices.json', () => {
   it('validates every row in src/data/prices.json (48 rows across 5 crops)', () => {
-    expect(pricesData.length).toBe(48);
+    expect(pricesData).toHaveLength(48);
     for (const row of pricesData) {
       const res = validatePriceRow(row);
       expect(res.ok, `Invalid row in prices.json: ${res.errors.join(', ')}`).toBe(true);
@@ -49,7 +49,7 @@ describe('validateNetRealizationParams', () => {
       commissionPercent: 2,
     });
     expect(negativeRes.ok).toBe(false);
-    expect(negativeRes.errors.length).toBe(2);
+    expect(negativeRes.errors).toHaveLength(2);
 
     const hugeRes = validateNetRealizationParams({
       quantity: 10_000_000,

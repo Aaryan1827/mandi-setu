@@ -1,39 +1,64 @@
+/**
+ * Lazy-loaded Group Pool tab: FPO Truck Pool card + crop/quantity-filtered Buyer Discovery.
+ */
 import { useMemo, useState } from 'react';
-import { SAMPLE_BUYERS } from '../data/community';
-import type { Translator } from '../i18n';
-import { formatInr } from '../lib/format';
-import type { MandiCardViewModel } from '../lib/marketCatalog';
-import { calculatePoolComparison } from '../lib/pool';
-import type { Language } from '../lib/types';
-import { CheckIcon, ShieldIcon, TruckIcon } from './Icons';
+import { POOL_CONFIG } from '../config/constants.js';
+import { SAMPLE_BUYERS } from '../data/community.js';
+import type { Translator } from '../i18n/index.js';
+import { filterBuyersByCropAndQty } from '../lib/buyers.js';
+import { formatInr } from '../lib/format.js';
+import type { MandiCardViewModel } from '../lib/marketCatalog.js';
+import { calculatePoolComparison } from '../lib/pool.js';
+import type { Language, SupportedCrop, VerifiedBuyerItem } from '../types/index.js';
+import { BuyerList } from './BuyerList.js';
+import { CheckIcon, TruckIcon } from './Icons.js';
 
 interface GroupPoolTabProps {
+  crop: SupportedCrop;
   topCard: MandiCardViewModel | undefined;
   quantity: number;
   truckCapacity: number;
   transportCostPerTrip: number;
   language: Language;
+  onJoinPool: (pooledNet: number) => void;
+  onSendBuyerRequest: (buyer: VerifiedBuyerItem) => void;
   t: Translator;
 }
 
-const POOL_FILLED_QTL = 6.5;
-const POOL_CAPACITY_QTL = 10;
+function getCapacityNotice(
+  remainingSpace: number,
+  fitQty: number,
+  overflowQty: number,
+  t: Translator,
+): string | null {
+  if (remainingSpace === 0) return t('poolFullNote');
+  if (overflowQty > 0) {
+    return t('poolFitsPartNote')
+      .replace('{fit}', String(fitQty))
+      .replace('{overflow}', String(overflowQty));
+  }
+  return null;
+}
 
 /**
- * Lazy-loaded Group Pool tab: FPO Truck Pool card (marigold header, accessible progressbar,
- * capacity-aware pool math) + Buyer Discovery.
+ * Displays FPO Truck Pool capacity-aware comparison and filtered verified-demo buyers.
  */
 export default function GroupPoolTab({
+  crop,
   topCard,
   quantity,
   truckCapacity,
   transportCostPerTrip,
   language,
+  onJoinPool,
+  onSendBuyerRequest,
   t,
 }: GroupPoolTabProps) {
   const [joinedPool, setJoinedPool] = useState(false);
 
-  const fillPercent = Math.round((POOL_FILLED_QTL / POOL_CAPACITY_QTL) * 100);
+  const fillPercent = Math.round(
+    (POOL_CONFIG.filledQtl / POOL_CONFIG.capacityQtl) * POOL_CONFIG.percentMultiplier,
+  );
   const distanceKm = topCard?.distanceKm ?? 0;
   const transportPerKm = distanceKm > 0 ? transportCostPerTrip / distanceKm : 0;
 
@@ -41,8 +66,8 @@ export default function GroupPoolTab({
     () =>
       calculatePoolComparison({
         qty: quantity,
-        cap: Math.min(POOL_CAPACITY_QTL, Math.max(1, truckCapacity)),
-        poolFilled: POOL_FILLED_QTL,
+        cap: Math.min(POOL_CONFIG.capacityQtl, Math.max(1, truckCapacity)),
+        poolFilled: POOL_CONFIG.filledQtl,
         transportPerKm,
         distanceKm,
         grossRevenue: topCard?.grossRevenue ?? 0,
@@ -52,27 +77,36 @@ export default function GroupPoolTab({
     [quantity, truckCapacity, transportPerKm, distanceKm, topCard],
   );
 
-  const capacityNotice =
-    poolCalc.remainingSpace === 0
-      ? t('poolFullNote')
-      : poolCalc.overflowQty > 0
-        ? t('poolFitsPartNote')
-            .replace('{fit}', String(poolCalc.fitQty))
-            .replace('{overflow}', String(poolCalc.overflowQty))
-        : null;
+  const matchingBuyers = useMemo(
+    () => filterBuyersByCropAndQty(SAMPLE_BUYERS, crop, quantity),
+    [crop, quantity],
+  );
+
+  const capacityNotice = getCapacityNotice(
+    poolCalc.remainingSpace,
+    poolCalc.fitQty,
+    poolCalc.overflowQty,
+    t,
+  );
 
   const formulaSummary = t('poolFormulaSummary')
     .replace('{solo}', formatInr(poolCalc.soloTransport, language))
     .replace('{qty}', String(quantity))
-    .replace('{cap}', String(POOL_CAPACITY_QTL))
+    .replace('{cap}', String(POOL_CONFIG.capacityQtl))
     .replace('{truckCost}', formatInr(poolCalc.truckCost, language))
     .replace('{fit}', String(poolCalc.fitQty))
     .replace('{pooled}', formatInr(poolCalc.pooledTransport, language))
     .replace('{saving}', formatInr(poolCalc.saving, language));
 
+  function handlePoolClick() {
+    if (!joinedPool) {
+      setJoinedPool(true);
+      onJoinPool(poolCalc.netPooled);
+    }
+  }
+
   return (
     <div className="space-y-6">
-      {/* FPO Truck Pool Card */}
       <section
         aria-labelledby="fpo-pool-heading"
         className="overflow-hidden rounded-2xl border-2 border-pool bg-surface shadow-sm"
@@ -89,7 +123,6 @@ export default function GroupPoolTab({
 
         <div className="space-y-4 p-5">
           <p className="text-base text-ink">{t('fpoPoolSubtitle')}</p>
-
           <div className="space-y-2">
             <div className="flex items-center justify-between text-base font-bold text-ink">
               <span>{t('fpoProgressText')}</span>
@@ -97,9 +130,9 @@ export default function GroupPoolTab({
             </div>
             <div
               role="progressbar"
-              aria-valuenow={POOL_FILLED_QTL}
+              aria-valuenow={POOL_CONFIG.filledQtl}
               aria-valuemin={0}
-              aria-valuemax={POOL_CAPACITY_QTL}
+              aria-valuemax={POOL_CONFIG.capacityQtl}
               aria-label={t('fpoProgressText')}
               className="h-5 w-full overflow-hidden rounded-full border border-border bg-bg"
             >
@@ -147,7 +180,7 @@ export default function GroupPoolTab({
           <button
             type="button"
             aria-pressed={joinedPool}
-            onClick={() => setJoinedPool((prev) => !prev)}
+            onClick={handlePoolClick}
             className={`inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl px-5 text-base font-bold transition sm:w-auto ${
               joinedPool
                 ? 'border-2 border-brand bg-brand-tint text-brand'
@@ -162,49 +195,7 @@ export default function GroupPoolTab({
         </div>
       </section>
 
-      {/* Buyer Discovery */}
-      <section aria-labelledby="buyers-heading" className="space-y-3">
-        <div>
-          <h2 id="buyers-heading" className="text-xl font-bold text-ink">
-            {t('buyerDiscoveryTitle')}
-          </h2>
-          <p className="text-base text-ink-muted">{t('buyerDiscoverySubtitle')}</p>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {SAMPLE_BUYERS.map((buyer) => (
-            <article
-              key={buyer.id}
-              className="rounded-2xl border border-border bg-surface p-4 shadow-sm"
-            >
-              <div className="mb-2 flex items-start justify-between gap-2">
-                <h3 className="text-lg font-bold text-ink">{buyer.name}</h3>
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-verified-bg px-2.5 py-0.5 text-base font-bold text-verified">
-                  <ShieldIcon className="h-4 w-4" />
-                  <span>{t('buyerVerifiedBadge')}</span>
-                </span>
-              </div>
-              <p className="text-base text-ink-muted">
-                {buyer.location} • {buyer.crops}
-              </p>
-              <dl className="mt-3 space-y-1 text-base">
-                <div className="flex justify-between">
-                  <dt className="text-ink-muted">{t('buyerPriceRangeLabel')}</dt>
-                  <dd className="font-bold text-ink">{buyer.indicativePrice}</dd>
-                </div>
-                <div className="flex justify-between">
-                  <dt className="text-ink-muted">{t('buyerCapacityLabel')}</dt>
-                  <dd className="font-semibold text-ink">{buyer.capacityRange}</dd>
-                </div>
-                <div className="flex justify-between">
-                  <dt className="text-ink-muted">{t('buyerPaymentTermsLabel')}</dt>
-                  <dd className="font-semibold text-ink">{buyer.paymentTerms}</dd>
-                </div>
-              </dl>
-            </article>
-          ))}
-        </div>
-      </section>
+      <BuyerList buyers={matchingBuyers} onSendRequest={onSendBuyerRequest} t={t} />
     </div>
   );
 }

@@ -1,16 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { createPluralTranslator, type PluralKey } from './index';
-import { en, hi, mr } from './translations';
-
-const PLURAL_BASES: readonly PluralKey[] = ['trips', 'quintals', 'farmers'];
+import { en } from './en.js';
+import { hi } from './hi.js';
+import { createPluralTranslator } from './index.js';
+import { mr } from './mr.js';
+import { PLURAL_BASES } from './schema.js';
 
 describe('i18n translation parity', () => {
   it('has identical keys across English, Hindi, and Marathi dictionaries', () => {
     const enKeys = Object.keys(en).sort();
-    const hiKeys = Object.keys(hi).sort();
-    const mrKeys = Object.keys(mr).sort();
-    expect(hiKeys).toEqual(enKeys);
-    expect(mrKeys).toEqual(enKeys);
+    expect(Object.keys(hi).sort()).toEqual(enKeys);
+    expect(Object.keys(mr).sort()).toEqual(enKeys);
   });
 
   it('has non-empty strings for every key in all three languages', () => {

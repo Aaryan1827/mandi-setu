@@ -1,26 +1,19 @@
-import { validateNetRealizationParams, type NetRealizationParams, type PriceRow } from './validate';
-
 /**
- * Result of net-realization calculation for a single market price row.
+ * Net-realization calculation and ranking across market price rows.
  */
-export interface NetRealizationBreakdown {
-  row: PriceRow;
-  trips: number;
-  grossRevenue: number;
-  transportCost: number;
-  handlingCost: number;
-  commissionCost: number;
-  netRealization: number;
-}
+import { VALIDATION_BOUNDS } from '../config/constants.js';
+import type { NetRealizationBreakdown, NetRealizationParams, PriceRow } from '../types/index.js';
+import { validateNetRealizationParams } from './validate.js';
+
+export type { NetRealizationBreakdown };
 
 function round2(value: number): number {
-  return Math.round(value * 100) / 100;
+  return Math.round(value * VALIDATION_BOUNDS.roundFactor) / VALIDATION_BOUNDS.roundFactor;
 }
 
 /**
- * Computes net realization as:
- *   price * qty - transport (trips * costPerTrip) - handling - commission
- * where trips = Math.ceil(qty / truckCapacity).
+ * Computes net realization as `price * qty - transport (trips * costPerTrip) - handling - commission`
+ * where `trips = Math.ceil(qty / truckCapacity)`.
  *
  * @param row - Market price row.
  * @param params - Quantity, truck capacity, transport, handling, and commission inputs.
@@ -54,23 +47,16 @@ export function computeNetRealization(
   const grossRevenue = round2(row.modalPrice * quantity);
   const transportCost = round2(trips * transportCostPerTrip);
   const handlingCost = round2(quantity * handlingPerUnit);
-  const commissionCost = round2(grossRevenue * (commissionPercent / 100));
+  const commissionCost = round2(
+    grossRevenue * (commissionPercent / VALIDATION_BOUNDS.percentDivisor),
+  );
   const netRealization = round2(grossRevenue - transportCost - handlingCost - commissionCost);
 
-  return {
-    row,
-    trips,
-    grossRevenue,
-    transportCost,
-    handlingCost,
-    commissionCost,
-    netRealization,
-  };
+  return { row, trips, grossRevenue, transportCost, handlingCost, commissionCost, netRealization };
 }
 
 /**
- * Ranks market price rows by estimated net realization descending,
- * breaking equal-net ties deterministically by modalPrice desc then market name asc.
+ * Ranks market price rows by estimated net realization descending.
  *
  * @param rows - Array of market price rows.
  * @param params - Net-realization calculation parameters.
@@ -83,12 +69,8 @@ export function rankByNetRealization(
   return rows
     .map((row) => computeNetRealization(row, params))
     .sort((a, b) => {
-      if (b.netRealization !== a.netRealization) {
-        return b.netRealization - a.netRealization;
-      }
-      if (b.row.modalPrice !== a.row.modalPrice) {
-        return b.row.modalPrice - a.row.modalPrice;
-      }
+      if (b.netRealization !== a.netRealization) return b.netRealization - a.netRealization;
+      if (b.row.modalPrice !== a.row.modalPrice) return b.row.modalPrice - a.row.modalPrice;
       return a.row.market.localeCompare(b.row.market);
     });
 }

@@ -13,7 +13,8 @@
     "test:watch": "vitest",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "quality": "npm run lint && npm run typecheck && npm run test:coverage && npx jscpd src api --threshold 3"
   },
   "dependencies": {
     "@fontsource/mukta": "^5.3.1",
@@ -31,9 +32,13 @@
     "@vitest/coverage-v8": "^5.1.2",
     "axe-core": "^4.14.1",
     "eslint": "^9.22.0",
+    "eslint-plugin-import": "^2.32.0",
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.19",
+    "eslint-plugin-sonarjs": "^4.2.3",
+    "jscpd": "^5.4.3",
     "jsdom": "^31.0.1",
+    "knip": "^6.54.0",
     "prettier": "^3.5.3",
     "tailwindcss": "^4.0.14",
     "typescript": "^5.8.2",

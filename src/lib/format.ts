@@ -1,4 +1,7 @@
-import type { Language } from './types';
+/**
+ * Locale-aware INR currency formatting utilities.
+ */
+import type { Language } from '../types/index.js';
 
 const formatters: Record<Language, Intl.NumberFormat> = {
   en: new Intl.NumberFormat('en-IN', {
@@ -18,13 +21,7 @@ const formatters: Record<Language, Intl.NumberFormat> = {
   }),
 };
 
-/**
- * Formats an INR monetary estimate according to the active locale.
- *
- * @param amount - Monetary amount in INR.
- * @param language - Active UI language.
- * @returns Formatted currency string (e.g., "₹42,500").
- */
+/** Formats an INR monetary estimate according to the active locale. */
 export function formatInr(amount: number, language: Language): string {
   return formatters[language].format(Math.round(amount));
 }

@@ -1,44 +1,21 @@
-import type { Language } from '../lib/types';
-import { en, hi, mr, type TranslationKeys } from './translations';
-
-const DICTIONARIES: Record<Language, Record<TranslationKeys, string>> = {
-  en,
-  hi,
-  mr,
-};
-
 /**
- * Supported pluralizable translation bases.
+ * Locale-aware translator and Intl.PluralRules factories for en/hi/mr.
  */
-export type PluralKey = 'trips' | 'quintals' | 'farmers';
+import type { Language } from '../types/index.js';
+import { en } from './en.js';
+import { hi } from './hi.js';
+import { mr } from './mr.js';
+import type { PluralKey, TranslationDictionary, TranslationKeys } from './schema.js';
 
-/**
- * Returns the translation dictionary for the given language.
- *
- * @param language - Active UI language ('en', 'hi', or 'mr').
- * @returns Dictionary mapping translation keys to localized strings.
- */
-export function getTranslations(language: Language): Record<TranslationKeys, string> {
-  return DICTIONARIES[language];
-}
+const DICTIONARIES: Record<Language, TranslationDictionary> = { en, hi, mr };
 
-/**
- * Creates a typed translator function `t('key')` for a given language.
- *
- * @param language - Active UI language ('en', 'hi', or 'mr').
- * @returns Function resolving translation keys to localized strings.
- */
+/** Creates a typed translator `t(key)` for the given language. */
 export function createTranslator(language: Language): (key: TranslationKeys) => string {
   const dict = DICTIONARIES[language];
   return (key: TranslationKeys) => dict[key];
 }
 
-/**
- * Creates a plural-aware translator using Intl.PluralRules for en/hi/mr.
- *
- * @param language - Active UI language ('en', 'hi', or 'mr').
- * @returns Function `tPlural(key, count)` formatting singular/plural strings.
- */
+/** Creates a plural-aware translator `tPlural(key, count)` using `Intl.PluralRules`. */
 export function createPluralTranslator(
   language: Language,
 ): (key: PluralKey, count: number) => string {
@@ -54,4 +31,4 @@ export function createPluralTranslator(
 
 export type Translator = (key: TranslationKeys) => string;
 export type PluralTranslator = (key: PluralKey, count: number) => string;
-export { en, hi, mr, type TranslationKeys };
+export type { PluralKey, TranslationKeys };

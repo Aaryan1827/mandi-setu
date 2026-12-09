@@ -3,8 +3,8 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
-import { App } from './App';
-import { resetClientPriceCache } from './lib/usePrices';
+import { App } from './App.js';
+import { resetClientPriceCache } from './hooks/usePrices.js';
 
 beforeEach(() => {
   resetClientPriceCache();

@@ -2,10 +2,11 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from './App';
-import { resetClientPriceCache } from './lib/usePrices';
+import { App } from './App.js';
+import { resetClientPriceCache } from './hooks/usePrices.js';
 
 beforeEach(() => {
+  window.sessionStorage.clear();
   resetClientPriceCache();
 });
 
@@ -326,5 +327,33 @@ describe('MandiSetu redesigned UI', () => {
     fireEvent.click(gradeAOption);
 
     expect(screen.getByRole('button', { name: /Grade:\s*Grade A/i })).toBeInTheDocument();
+  });
+
+  it('displays Verified/Estimated/AI legend, Data details disclosure, Why this ranking, and dismisses first-run guide', async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'EN' }));
+
+    expect(screen.getByLabelText('Number labels')).toBeInTheDocument();
+    expect(screen.getAllByText(/Verified \(source, date\)/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Estimated \(editable\)/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Why this ranking\?/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Data details/i).length).toBeGreaterThan(0);
+
+    const dismissGuideBtn = screen.getByRole('button', { name: 'Got it' });
+    fireEvent.click(dismissGuideBtn);
+    expect(screen.queryByRole('button', { name: 'Got it' })).not.toBeInTheDocument();
+    expect(window.sessionStorage.getItem('mandisetu:guide-dismissed:v1')).toBe('1');
+  });
+
+  it('creates a selling request from best-net card and displays it in My Sales timeline', async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'EN' }));
+
+    const createBtn = screen.getByRole('button', { name: /Create selling request/i });
+    fireEvent.click(createBtn);
+
+    expect(await screen.findByText(/My Sales & Dispatch Tracker/i)).toBeInTheDocument();
+    expect(screen.getByText(/Demo workflow/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Activity log/i).length).toBeGreaterThan(0);
   });
 });

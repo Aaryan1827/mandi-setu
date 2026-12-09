@@ -1,112 +1,161 @@
-import { parseBoundedNumber, sanitizeText, type ValidationResult } from './validation.js';
-
 /**
- * Verified or sample market price row from prices.json.
+ * Validation helpers for market price rows and net-realization calculation inputs.
+ * Pure TypeScript module safe for both client and serverless runtimes.
  */
-export interface PriceRow {
+import { VALIDATION_BOUNDS } from '../config/constants.js';
+import type { NetRealizationParams, PriceRow, ValidationResult } from '../types/index.js';
+import { parseBoundedNumber, sanitizeText } from './validation.js';
+
+export type { NetRealizationParams, PriceRow };
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function parsePriceFields(
+  r: Record<string, unknown>,
+  errors: string[],
+): { modalPrice: number; minPrice: number; maxPrice: number } | null {
+  const modalPrice = parseBoundedNumber(
+    r.modalPrice,
+    VALIDATION_BOUNDS.minPrice,
+    VALIDATION_BOUNDS.maxPrice,
+  );
+  const minPrice = parseBoundedNumber(
+    r.minPrice,
+    VALIDATION_BOUNDS.minPrice,
+    VALIDATION_BOUNDS.maxPrice,
+  );
+  const maxPrice = parseBoundedNumber(
+    r.maxPrice,
+    VALIDATION_BOUNDS.minPrice,
+    VALIDATION_BOUNDS.maxPrice,
+  );
+
+  if (modalPrice === null || minPrice === null || maxPrice === null) {
+    errors.push('Prices must be positive finite numbers.');
+    return null;
+  }
+  if (minPrice > modalPrice || modalPrice > maxPrice) {
+    errors.push('Prices must satisfy minPrice <= modalPrice <= maxPrice.');
+    return null;
+  }
+  return { modalPrice, minPrice, maxPrice };
+}
+
+function extractRowStrings(r: Record<string, unknown>): {
   market: string;
   commodity: string;
   grade: string;
   unit: string;
-  modalPrice: number;
-  minPrice: number;
-  maxPrice: number;
   date: string;
   source: string;
+} {
+  return {
+    market: sanitizeText(r.market, VALIDATION_BOUNDS.maxMarketLen),
+    commodity: sanitizeText(r.commodity, VALIDATION_BOUNDS.maxMarketLen),
+    grade: sanitizeText(r.grade, VALIDATION_BOUNDS.maxGradeLen),
+    unit: sanitizeText(r.unit, VALIDATION_BOUNDS.maxUnitLen),
+    date: sanitizeText(r.date, VALIDATION_BOUNDS.maxDateLen),
+    source: sanitizeText(r.source, VALIDATION_BOUNDS.maxSourceLen),
+  };
 }
-
-/**
- * Parameters for net-realization calculation.
- */
-export interface NetRealizationParams {
-  quantity: number;
-  truckCapacity: number;
-  transportCostPerTrip: number;
-  handlingPerUnit: number;
-  commissionPercent: number;
-}
-
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * Validates a market price row for required fields, positive finite prices, and valid ISO date.
- *
- * @param raw - Untrusted price row object.
- * @returns ValidationResult with sanitized PriceRow or error list.
  */
 export function validatePriceRow(raw: unknown): ValidationResult<PriceRow> {
   if (!raw || typeof raw !== 'object') {
     return { ok: false, errors: ['Price row must be an object.'] };
   }
-
   const r = raw as Record<string, unknown>;
   const errors: string[] = [];
+  const str = extractRowStrings(r);
 
-  const market = sanitizeText(r.market, 80);
-  const commodity = sanitizeText(r.commodity, 60);
-  const grade = sanitizeText(r.grade, 40);
-  const unit = sanitizeText(r.unit, 40);
-  const date = sanitizeText(r.date, 20);
-  const source = sanitizeText(r.source, 100);
-
-  if (!market) errors.push('Market is required.');
-  if (!commodity) errors.push('Commodity is required.');
-  if (!grade) errors.push('Grade is required.');
-  if (!unit) errors.push('Unit is required.');
-  if (!source) errors.push('Source is required.');
-  if (!ISO_DATE_RE.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) {
+  if (!str.market || !str.commodity || !str.grade || !str.unit || !str.source) {
+    errors.push('Market, commodity, grade, unit, and source are required.');
+  }
+  if (!ISO_DATE_RE.test(str.date) || Number.isNaN(Date.parse(`${str.date}T00:00:00Z`))) {
     errors.push('Date must be a valid YYYY-MM-DD string.');
   }
 
-  const modalPrice = parseBoundedNumber(r.modalPrice, 0.01, 1_000_000);
-  const minPrice = parseBoundedNumber(r.minPrice, 0.01, 1_000_000);
-  const maxPrice = parseBoundedNumber(r.maxPrice, 0.01, 1_000_000);
-
-  if (modalPrice === null || minPrice === null || maxPrice === null) {
-    errors.push('Prices must be positive finite numbers.');
-  } else if (minPrice > modalPrice || modalPrice > maxPrice) {
-    errors.push('Prices must satisfy minPrice <= modalPrice <= maxPrice.');
-  }
-
-  if (errors.length > 0 || modalPrice === null || minPrice === null || maxPrice === null) {
+  const prices = parsePriceFields(r, errors);
+  if (errors.length > 0 || !prices) {
     return { ok: false, errors };
   }
+  return { ok: true, value: { ...str, ...prices }, errors: [] };
+}
 
-  return {
-    ok: true,
-    value: { market, commodity, grade, unit, modalPrice, minPrice, maxPrice, date, source },
-    errors: [],
-  };
+/**
+ * Validates an array of raw rows and returns only valid PriceRow entries.
+ */
+export function filterValidPriceRows(rawRows: readonly unknown[]): PriceRow[] {
+  const valid: PriceRow[] = [];
+  for (const item of rawRows) {
+    const res = validatePriceRow(item);
+    if (res.ok && res.value) valid.push(res.value);
+  }
+  return valid;
+}
+
+function parseParamField(options: {
+  p: Record<string, unknown>;
+  key: keyof NetRealizationParams;
+  bounds: [number, number];
+  msg: string;
+  errors: string[];
+}): number | null {
+  const { p, key, bounds, msg, errors } = options;
+  const val = parseBoundedNumber(p[key], bounds[0], bounds[1]);
+  if (val === null) errors.push(msg);
+  return val;
 }
 
 /**
  * Validates net-realization parameters, rejecting negative costs, NaN, and invalid capacities.
- *
- * @param raw - Untrusted parameter object.
- * @returns ValidationResult with validated NetRealizationParams or error list.
  */
-export function validateNetRealizationParams(raw: unknown): ValidationResult<NetRealizationParams> {
+export function validateNetRealizationParams(
+  raw: unknown,
+): ValidationResult<NetRealizationParams> {
   if (!raw || typeof raw !== 'object') {
     return { ok: false, errors: ['Parameters must be an object.'] };
   }
-
   const p = raw as Record<string, unknown>;
   const errors: string[] = [];
 
-  const quantity = parseBoundedNumber(p.quantity, 0, 1_000_000);
-  if (quantity === null) errors.push('Quantity must be between 0 and 1,000,000.');
-
-  const truckCapacity = parseBoundedNumber(p.truckCapacity, 0.1, 10_000);
-  if (truckCapacity === null) errors.push('Truck capacity must be between 0.1 and 10,000.');
-
-  const transportCostPerTrip = parseBoundedNumber(p.transportCostPerTrip, 0, 1_000_000);
-  if (transportCostPerTrip === null) errors.push('Transport cost per trip must be >= 0.');
-
-  const handlingPerUnit = parseBoundedNumber(p.handlingPerUnit, 0, 100_000);
-  if (handlingPerUnit === null) errors.push('Handling cost per unit must be >= 0.');
-
-  const commissionPercent = parseBoundedNumber(p.commissionPercent, 0, 50);
-  if (commissionPercent === null) errors.push('Commission percent must be between 0 and 50.');
+  const quantity = parseParamField({
+    p,
+    key: 'quantity',
+    bounds: [0, VALIDATION_BOUNDS.maxQuantityParam],
+    msg: 'Quantity must be between 0 and 1,000,000.',
+    errors,
+  });
+  const truckCapacity = parseParamField({
+    p,
+    key: 'truckCapacity',
+    bounds: [VALIDATION_BOUNDS.minTruckCapacity, VALIDATION_BOUNDS.maxTruckCapacity],
+    msg: 'Truck capacity must be between 0.1 and 10,000.',
+    errors,
+  });
+  const transportCostPerTrip = parseParamField({
+    p,
+    key: 'transportCostPerTrip',
+    bounds: [0, VALIDATION_BOUNDS.maxQuantityParam],
+    msg: 'Transport cost per trip must be >= 0.',
+    errors,
+  });
+  const handlingPerUnit = parseParamField({
+    p,
+    key: 'handlingPerUnit',
+    bounds: [0, VALIDATION_BOUNDS.maxHandlingUnit],
+    msg: 'Handling cost per unit must be >= 0.',
+    errors,
+  });
+  const commissionPercent = parseParamField({
+    p,
+    key: 'commissionPercent',
+    bounds: [0, VALIDATION_BOUNDS.maxCommissionPct],
+    msg: 'Commission percent must be between 0 and 50.',
+    errors,
+  });
 
   if (
     errors.length > 0 ||
@@ -121,13 +170,7 @@ export function validateNetRealizationParams(raw: unknown): ValidationResult<Net
 
   return {
     ok: true,
-    value: {
-      quantity,
-      truckCapacity,
-      transportCostPerTrip,
-      handlingPerUnit,
-      commissionPercent,
-    },
+    value: { quantity, truckCapacity, transportCostPerTrip, handlingPerUnit, commissionPercent },
     errors: [],
   };
 }

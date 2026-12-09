@@ -10,22 +10,28 @@ MandiSetu helps smallholder farmers—starting with Maharashtra's onion, tomato,
 - `[Screenshot placeholder: Verified Data vs AI Suggestion Dialog]`
 - `[Screenshot placeholder: FPO Collective Truck Pool & Buyer Discovery]`
 
+## Impact and Users
+
+- **Who benefits**: Smallholder farmers (1–1000 quintals) and FPO coordinators in Maharashtra deciding between local and regional mandis.
+- **How it helps**: Replaces guesswork on headline auction prices with transparent net take-home comparisons, freight-pooling math, plain-language ranking explanations (`Why this ranking?`), and Marathi voice support.
+- **Limitations**: Live Agmarknet rates depend on `data.gov.in` availability; buyer matching and order tracking are session-only demo workflows; all estimates are non-guaranteed.
+
 ## Problem Statement & Target Users
 
 Farmers often haul produce to a mandi based on word-of-mouth modal prices, only to lose margin to transport trips, handling charges, mandi fees, or stale quotes. MandiSetu is built for farmers and FPO coordinators on budget Android phones in bright sunlight (Marathi-first `मराठी`, Hindi `हिन्दी`, English `EN`, 56px touch targets, voice input/output).
 
 ## Requirement-to-Feature Mapping
 
-| Requirement                                                                                                 | Status                           | Feature & File                                                                                                       |
-| ----------------------------------------------------------------------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Market price intelligence                                                                                   | Live data + Demo fallback        | `api/prices.ts`, `src/lib/usePrices.ts`, `src/data/prices.json`, `src/components/MandiResultCard.tsx`                |
-| Price comparison by location / commodity / grade / quantity                                                 | Live data + Demo fallback        | `src/components/Header.tsx` (village hub), `src/components/CropSelector.tsx`, `src/components/WeightStepper.tsx`     |
-| Selling recommendations                                                                                     | Live AI + Deterministic fallback | `api/advise.ts`, `src/lib/ruleAdvice.ts`, `src/components/AdviceDialog.tsx`, `src/components/AdviceSplitSection.tsx` |
-| Net realization estimation (`price*qty - transport - handling - commission`, `trips=ceil(qty/cap)`, ranked) | Implemented                      | `src/lib/netRealization.ts`, `src/lib/realization.ts`, `src/lib/marketCatalog.ts`                                    |
-| Collective selling (FPO Truck Pool)                                                                         | Demo data                        | `src/lib/pool.ts`, `src/components/GroupPoolTab.tsx`                                                                 |
-| Buyer connectivity                                                                                          | Demo data                        | `src/data/community.ts`, `src/components/GroupPoolTab.tsx`                                                           |
-| Order tracking                                                                                              | Mock workflow                    | `src/data/community.ts`, `src/components/MySalesTab.tsx`                                                             |
-| Multilingual accessibility (Marathi, Hindi, English + voice)                                                | Implemented                      | `src/i18n/translations.ts`, `src/i18n/index.ts`, `src/lib/voice.ts`, `src/components/VoiceMicFab.tsx`                |
+| Requirement                                                                                                 | Status                           | Feature & File                                                                                                                            |
+| ----------------------------------------------------------------------------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Market price intelligence                                                                                   | Live data + Demo fallback        | `api/prices.ts`, `src/hooks/usePrices.ts`, `src/data/prices.json`, `src/components/MandiResultCard.tsx` ("Data details" provenance)       |
+| Price comparison by location / commodity / grade / quantity                                                 | Live data + Demo fallback        | `src/components/Header.tsx`, `src/components/CropSelector.tsx`, `src/components/WeightStepper.tsx`, `src/components/GradePillPopover.tsx` |
+| Selling recommendations & explainability                                                                    | Live AI + Deterministic fallback | `api/advise.ts`, `src/lib/ruleAdvice.ts`, `src/lib/explainability.ts` ("Why this ranking?"), `src/components/AdviceDialog.tsx`            |
+| Net realization estimation (`price*qty - transport - handling - commission`, `trips=ceil(qty/cap)`, ranked) | Implemented                      | `src/lib/netRealization.ts`, `src/lib/realization.ts`, `src/components/DataLegend.tsx` (Verified vs Estimated vs AI labels)               |
+| Collective selling (FPO Truck Pool)                                                                         | Demo data                        | `src/lib/pool.ts`, `src/components/GroupPoolTab.tsx` (logs pool joins to selling activity)                                                |
+| Buyer connectivity                                                                                          | Demo data                        | `src/lib/buyers.ts`, `src/data/community.ts`, `src/components/BuyerList.tsx` (crop/qty filter + Verified demo criteria)                   |
+| Order tracking (end-to-end selling workflow)                                                                | Mock workflow                    | `src/lib/sellingRequests.ts`, `src/hooks/useSellingRequests.ts`, `src/components/MySalesTab.tsx` (5-stage timeline + activity log)        |
+| Multilingual accessibility & low digital literacy                                                           | Implemented                      | `src/i18n/{en,hi,mr}.ts`, `src/components/FirstRunGuide.tsx`, `src/lib/voice.ts`, `src/components/VoiceMicFab.tsx`                        |
 
 ## Six Evaluation Criteria — Evidence
 

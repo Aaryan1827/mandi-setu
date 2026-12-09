@@ -1,9 +1,9 @@
 /**
- * Default maximum age in days before a market quote is flagged as stale.
+ * Market quote freshness and staleness warning calculations.
+ * Pure TypeScript module safe for both client and serverless runtimes.
  */
-export const STALE_THRESHOLD_DAYS = 3;
+import { API_CONFIG } from '../config/constants.js';
 
-const MS_PER_DAY = 86_400_000;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function toUtcMidnightMs(input: Date | string): number | null {
@@ -32,7 +32,7 @@ export function getQuoteAgeDays(
   if (quoteMs === null || refMs === null) {
     return null;
   }
-  return Math.max(0, Math.floor((refMs - quoteMs) / MS_PER_DAY));
+  return Math.max(0, Math.floor((refMs - quoteMs) / API_CONFIG.msPerDay));
 }
 
 /**
@@ -40,13 +40,13 @@ export function getQuoteAgeDays(
  *
  * @param quoteDate - ISO date string (YYYY-MM-DD).
  * @param referenceDate - Comparison date (defaults to current UTC date).
- * @param maxAgeDays - Freshness limit in days (default 3).
+ * @param maxAgeDays - Freshness limit in days.
  * @returns Whether the quote should show a staleness warning.
  */
 export function isQuoteStale(
   quoteDate: string,
   referenceDate: Date | string = new Date(),
-  maxAgeDays: number = STALE_THRESHOLD_DAYS,
+  maxAgeDays: number = API_CONFIG.staleThresholdDays,
 ): boolean {
   const age = getQuoteAgeDays(quoteDate, referenceDate);
   if (age === null) return true;
@@ -58,13 +58,13 @@ export function isQuoteStale(
  *
  * @param quoteDate - ISO date string (YYYY-MM-DD).
  * @param referenceDate - Comparison date (defaults to current UTC date).
- * @param maxAgeDays - Freshness limit in days (default 3).
+ * @param maxAgeDays - Freshness limit in days.
  * @returns Staleness flag, computed age in days, and optional warning message.
  */
 export function getStalenessWarning(
   quoteDate: string,
   referenceDate: Date | string = new Date(),
-  maxAgeDays: number = STALE_THRESHOLD_DAYS,
+  maxAgeDays: number = API_CONFIG.staleThresholdDays,
 ): { stale: boolean; ageDays: number | null; message: string | null } {
   const ageDays = getQuoteAgeDays(quoteDate, referenceDate);
   if (ageDays === null) {

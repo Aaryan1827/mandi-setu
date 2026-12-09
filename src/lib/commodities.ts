@@ -1,22 +1,10 @@
-import type { Language } from './types.js';
-
-export type SupportedCrop = 'Onion' | 'Tomato' | 'Soybean' | 'Maize' | 'Cotton';
-export type AllowedCommodity = SupportedCrop;
-
-export interface CommodityConfig {
-  id: SupportedCrop;
-  agmarknetName: string;
-  labels: Record<Language, string>;
-  bilingualLabel: string;
-  imagePath: string | null;
-  emoji: string;
-  voiceTerms: readonly string[];
-}
-
 /**
- * Single typed allowlist & metadata config shared by /api/prices and the client UI.
- * Never pass raw user strings to upstream APIs; always resolve via this list.
+ * Shared typed commodity allowlist and metadata config used by both /api/prices and the client UI.
  */
+import type { CommodityConfig, SupportedCrop } from '../types/index.js';
+
+export type { CommodityConfig, SupportedCrop };
+
 export const COMMODITIES: readonly CommodityConfig[] = [
   {
     id: 'Onion',
@@ -65,19 +53,24 @@ export const COMMODITIES: readonly CommodityConfig[] = [
   },
 ] as const;
 
-export const ALLOWED_COMMODITIES: readonly AllowedCommodity[] = COMMODITIES.map((c) => c.id);
+export const ALLOWED_COMMODITIES: readonly SupportedCrop[] = COMMODITIES.map((c) => c.id);
 
 /**
  * Matches an untrusted commodity string strictly against the allowlist.
- * Returns the canonical AllowedCommodity id or null if disallowed.
+ *
+ * @param raw - Untrusted commodity filter value.
+ * @returns Canonical SupportedCrop id or null if disallowed.
  */
-export function matchAllowlistedCommodity(raw: unknown): AllowedCommodity | null {
+export function matchAllowlistedCommodity(raw: unknown): SupportedCrop | null {
   if (typeof raw !== 'string') return null;
   const normalized = raw.trim().toLowerCase();
   if (!normalized) return null;
 
   for (const entry of COMMODITIES) {
-    if (entry.id.toLowerCase() === normalized || entry.agmarknetName.toLowerCase() === normalized) {
+    if (
+      entry.id.toLowerCase() === normalized ||
+      entry.agmarknetName.toLowerCase() === normalized
+    ) {
       return entry.id;
     }
   }

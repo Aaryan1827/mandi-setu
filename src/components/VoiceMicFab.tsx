@@ -1,6 +1,9 @@
+/**
+ * Round 56px mic-only floating action button using Web Speech API SpeechRecognition.
+ */
 import { useEffect, useRef, useState } from 'react';
-import type { Translator } from '../i18n';
-import type { Language } from '../lib/types';
+import { UI_CONFIG } from '../config/constants.js';
+import type { Translator } from '../i18n/index.js';
 import {
   createSpeechRecognition,
   getSpeechFallbackChain,
@@ -8,10 +11,11 @@ import {
   mapSpeechErrorCode,
   parseVoiceTranscript,
   type BrowserSpeechRecognition,
-  type SupportedCrop,
   type VoiceErrorCode,
-} from '../lib/voice';
-import { CheckIcon, MicIcon } from './Icons';
+} from '../lib/voice.js';
+import type { Language, SupportedCrop } from '../types/index.js';
+import { MicIcon } from './Icons.js';
+import { VoiceConfirmCard } from './VoiceConfirmCard.js';
 
 interface VoiceMicFabProps {
   language: Language;
@@ -25,84 +29,69 @@ interface PendingConfirmation {
 }
 
 function getTranslatedVoiceError(code: VoiceErrorCode, t: Translator): string {
-  switch (code) {
-    case 'not-allowed':
-      return t('voiceErrNotAllowed');
-    case 'no-speech':
-      return t('voiceErrNoSpeech');
-    case 'network':
-      return t('voiceErrNetwork');
-    case 'language-not-supported':
-      return t('voiceErrLangUnsupported');
-    case 'audio-capture':
-      return t('voiceErrAudioCapture');
-    default:
-      return t('voiceNoMatchError');
-  }
+  const map: Record<VoiceErrorCode, string> = {
+    'not-allowed': t('voiceErrNotAllowed'),
+    'no-speech': t('voiceErrNoSpeech'),
+    network: t('voiceErrNetwork'),
+    'language-not-supported': t('voiceErrLangUnsupported'),
+    'audio-capture': t('voiceErrAudioCapture'),
+    unknown: t('voiceNoMatchError'),
+  };
+  return map[code];
 }
 
-/**
- * Round 56px mic-only floating action button using Web Speech API SpeechRecognition.
- * Gracefully hidden when unsupported. Shrinks & dims to 70% while scrolling down;
- * restores on scroll up, hover, or focus.
- */
-export function VoiceMicFab({ language, onVoiceResult, t }: VoiceMicFabProps) {
-  const supported = isSpeechRecognitionSupported();
-  const [listening, setListening] = useState(false);
+function useScrollDirection(): boolean {
   const [scrollingDown, setScrollingDown] = useState(false);
-  const [hintDismissed, setHintDismissed] = useState(false);
-  const [hasUsedOnce, setHasUsedOnce] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [pending, setPending] = useState<PendingConfirmation | null>(null);
-  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
-  const lastScrollYRef = useRef<number>(0);
+  const lastYRef = useRef<number>(0);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    lastScrollYRef.current = window.scrollY;
+    lastYRef.current = window.scrollY;
     let ticking = false;
-
     function onScroll() {
       if (ticking) return;
       ticking = true;
       window.requestAnimationFrame(() => {
         const currentY = window.scrollY;
-        if (currentY > lastScrollYRef.current + 6) {
-          setScrollingDown(true);
-        } else if (currentY < lastScrollYRef.current - 6) {
-          setScrollingDown(false);
-        }
-        lastScrollYRef.current = currentY;
+        if (currentY > lastYRef.current + UI_CONFIG.scrollThresholdPx) setScrollingDown(true);
+        else if (currentY < lastYRef.current - UI_CONFIG.scrollThresholdPx) setScrollingDown(false);
+        lastYRef.current = currentY;
         ticking = false;
       });
     }
-
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  return scrollingDown;
+}
+
+/**
+ * Floating 56px mic button that dims while scrolling down, starts only on tap, and confirms transcripts.
+ */
+export default function VoiceMicFab({ language, onVoiceResult, t }: VoiceMicFabProps) {
+  const supported = isSpeechRecognitionSupported();
+  const scrollingDown = useScrollDirection();
+  const [listening, setListening] = useState(false);
+  const [hintDismissed, setHintDismissed] = useState(false);
+  const [hasUsedOnce, setHasUsedOnce] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [pending, setPending] = useState<PendingConfirmation | null>(null);
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+
   useEffect(() => {
     if (!statusMessage || listening || pending) return;
-    const timer = window.setTimeout(() => {
-      setStatusMessage(null);
-    }, 5000);
+    const timer = window.setTimeout(() => setStatusMessage(null), UI_CONFIG.voiceToastMs);
     return () => window.clearTimeout(timer);
   }, [statusMessage, listening, pending]);
 
-  if (!supported) {
-    return null;
-  }
+  if (!supported) return null;
 
   function startWithLangChain(langs: string[], index: number) {
     const langCode = langs[index];
-    if (!langCode) {
-      setStatusMessage(t('voiceErrLangUnsupported'));
-      setListening(false);
-      return;
-    }
-
-    const recognition = createSpeechRecognition(langCode);
+    const recognition = langCode ? createSpeechRecognition(langCode) : null;
     if (!recognition) {
+      setStatusMessage(t('voiceErrLangUnsupported'));
       setListening(false);
       return;
     }
@@ -118,7 +107,6 @@ export function VoiceMicFab({ language, onVoiceResult, t }: VoiceMicFabProps) {
       const parsed = parseVoiceTranscript(transcript);
       setHasUsedOnce(true);
       setListening(false);
-
       if (parsed.commodity || parsed.quantity !== undefined) {
         setPending({ transcript, parsed });
         setStatusMessage(null);
@@ -138,75 +126,42 @@ export function VoiceMicFab({ language, onVoiceResult, t }: VoiceMicFabProps) {
       setStatusMessage(getTranslatedVoiceError(code, t));
     };
 
-    recognition.onend = () => {
-      setListening(false);
-    };
-
+    recognition.onend = () => setListening(false);
     recognition.start();
   }
 
   function handleStop() {
-    if (recognitionRef.current) {
-      recognitionRef.current.stop();
-    }
+    recognitionRef.current?.stop();
     setListening(false);
   }
 
-  function handleMicTap() {
-    if (listening) {
-      handleStop();
-      return;
-    }
-    startWithLangChain(getSpeechFallbackChain(language), 0);
-  }
-
-  function handleConfirmPending() {
-    if (!pending) return;
-    onVoiceResult(pending.parsed);
-    setPending(null);
-    setStatusMessage(null);
-  }
-
-  const showTooltip = Boolean(statusMessage && !hintDismissed && !pending);
   const micLabel = listening ? t('listeningStateLabel') : t('speakBtnLabel');
+  const buttonStyle = listening
+    ? 'border-2 border-pool bg-pool-bg text-pool-ink ring-4 ring-pool/50 motion-safe:animate-pulse'
+    : scrollingDown
+      ? 'scale-90 bg-brand text-surface opacity-70'
+      : 'scale-100 bg-brand text-surface opacity-100';
 
   return (
     <div className="fixed right-4 bottom-[calc(var(--bottom-nav-height)+12px+env(safe-area-inset-bottom))] z-40 flex flex-col items-end gap-2 md:bottom-6">
-      {/* Screen-reader live announcement for listening state */}
       <span className="sr-only" aria-live="polite">
         {listening ? t('listeningStateLabel') : ''}
       </span>
 
       {pending && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="max-w-xs space-y-2 rounded-2xl border-2 border-brand bg-surface p-3.5 text-base text-ink shadow-lg"
-        >
-          <p className="font-semibold">
-            {t('voiceParsedPrefix')} &ldquo;{pending.transcript}&rdquo;
-          </p>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleConfirmPending}
-              className="inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-brand px-3.5 font-bold text-surface"
-            >
-              <CheckIcon className="h-4 w-4" />
-              <span>{t('voiceConfirmBtn')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setPending(null)}
-              className="min-h-[44px] rounded-xl border border-border bg-bg px-3.5 font-semibold text-ink"
-            >
-              {t('voiceCancelBtn')}
-            </button>
-          </div>
-        </div>
+        <VoiceConfirmCard
+          transcript={pending.transcript}
+          onConfirm={() => {
+            onVoiceResult(pending.parsed);
+            setPending(null);
+            setStatusMessage(null);
+          }}
+          onCancel={() => setPending(null)}
+          t={t}
+        />
       )}
 
-      {showTooltip && (
+      {statusMessage && !hintDismissed && !pending && (
         <div
           role="status"
           aria-live="polite"
@@ -234,20 +189,15 @@ export function VoiceMicFab({ language, onVoiceResult, t }: VoiceMicFabProps) {
             {t('stopListeningBtn')}
           </button>
         )}
-
         <button
           type="button"
           aria-label={micLabel}
           title={micLabel}
           aria-pressed={listening}
-          onClick={handleMicTap}
-          className={`inline-flex h-[56px] w-[56px] items-center justify-center rounded-full shadow-lg transition hover:scale-100 hover:opacity-100 focus-visible:scale-100 focus-visible:opacity-100 ${
-            listening
-              ? 'border-2 border-pool bg-pool-bg text-pool-ink ring-4 ring-pool/50 motion-safe:animate-pulse'
-              : scrollingDown
-                ? 'scale-90 bg-brand text-surface opacity-70'
-                : 'scale-100 bg-brand text-surface opacity-100'
-          }`}
+          onClick={() =>
+            listening ? handleStop() : startWithLangChain(getSpeechFallbackChain(language), 0)
+          }
+          className={`inline-flex h-[56px] w-[56px] items-center justify-center rounded-full shadow-lg transition hover:scale-100 hover:opacity-100 focus-visible:scale-100 focus-visible:opacity-100 ${buttonStyle}`}
         >
           <MicIcon className="h-6 w-6" />
         </button>
@@ -255,5 +205,3 @@ export function VoiceMicFab({ language, onVoiceResult, t }: VoiceMicFabProps) {
     </div>
   );
 }
-
-export default VoiceMicFab;

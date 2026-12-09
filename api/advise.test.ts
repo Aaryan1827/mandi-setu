@@ -32,6 +32,8 @@ function createMockRes() {
   };
 }
 
+const jsonHeaders = { 'content-type': 'application/json' };
+
 const validBody = {
   commodity: 'Wheat',
   language: 'en',
@@ -94,9 +96,31 @@ describe('/api/advise handler', () => {
     expect(mock.getStatus()).toBe(405);
   });
 
+  it('rejects non-JSON Content-Type with 415 and oversized payload with 413', async () => {
+    const handler = createAdviseHandler({ getApiKey: () => 'test-key' });
+
+    const nonJson = createMockRes();
+    await handler(
+      { method: 'POST', headers: { 'content-type': 'text/plain' }, body: validBody },
+      nonJson.res,
+    );
+    expect(nonJson.getStatus()).toBe(415);
+
+    const oversized = createMockRes();
+    await handler(
+      {
+        method: 'POST',
+        headers: jsonHeaders,
+        body: { ...validBody, farmerNotes: 'x'.repeat(40_000) },
+      },
+      oversized.res,
+    );
+    expect(oversized.getStatus()).toBe(413);
+  });
+
   it('returns 503 when GEMINI_API_KEY is missing', async () => {
     const handler = createAdviseHandler({ getApiKey: () => undefined });
-    const req: ApiRequest = { method: 'POST', headers: {}, body: validBody };
+    const req: ApiRequest = { method: 'POST', headers: jsonHeaders, body: validBody };
     const mock = createMockRes();
 
     await handler(req, mock.res);
@@ -105,7 +129,7 @@ describe('/api/advise handler', () => {
 
   it('returns 400 on invalid request payload', async () => {
     const handler = createAdviseHandler({ getApiKey: () => 'test-key' });
-    const req: ApiRequest = { method: 'POST', headers: {}, body: { commodity: '' } };
+    const req: ApiRequest = { method: 'POST', headers: jsonHeaders, body: { commodity: '' } };
     const mock = createMockRes();
 
     await handler(req, mock.res);
@@ -126,7 +150,7 @@ describe('/api/advise handler', () => {
     });
     const req: ApiRequest = {
       method: 'POST',
-      headers: { 'x-forwarded-for': '203.0.113.10' },
+      headers: { ...jsonHeaders, 'x-forwarded-for': '203.0.113.10' },
       body: validBody,
     };
     const mock = createMockRes();
@@ -164,7 +188,7 @@ describe('/api/advise handler', () => {
     });
     const mock = createMockRes();
 
-    await handler({ method: 'POST', headers: {}, body: validBody }, mock.res);
+    await handler({ method: 'POST', headers: jsonHeaders, body: validBody }, mock.res);
     expect(mock.getStatus()).toBe(200);
     expect(sleepFn).toHaveBeenCalledWith(700);
     expect(mockFetch).toHaveBeenCalledTimes(3);
@@ -194,7 +218,7 @@ describe('/api/advise handler', () => {
     });
     const mock = createMockRes();
 
-    await handler({ method: 'POST', headers: {}, body: validBody }, mock.res);
+    await handler({ method: 'POST', headers: jsonHeaders, body: validBody }, mock.res);
     expect(mock.getStatus()).toBe(200);
     const body = mock.getBody() as {
       source: string;
@@ -223,7 +247,11 @@ describe('/api/advise handler', () => {
     for (let i = 0; i < 10; i++) {
       const mock = createMockRes();
       await handler(
-        { method: 'POST', headers: { 'x-forwarded-for': '198.51.100.7' }, body: validBody },
+        {
+          method: 'POST',
+          headers: { ...jsonHeaders, 'x-forwarded-for': '198.51.100.7' },
+          body: validBody,
+        },
         mock.res,
       );
       expect(mock.getStatus()).toBe(200);
@@ -231,7 +259,11 @@ describe('/api/advise handler', () => {
 
     const blocked = createMockRes();
     await handler(
-      { method: 'POST', headers: { 'x-forwarded-for': '198.51.100.7' }, body: validBody },
+      {
+        method: 'POST',
+        headers: { ...jsonHeaders, 'x-forwarded-for': '198.51.100.7' },
+        body: validBody,
+      },
       blocked.res,
     );
     expect(blocked.getStatus()).toBe(429);

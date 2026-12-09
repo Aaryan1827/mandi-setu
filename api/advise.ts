@@ -16,6 +16,7 @@ export { resetRateLimiter, type ApiRequest, type ApiResponse };
 const DEFAULT_GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'] as const;
 const MODEL_TIMEOUT_MS = 8000;
 const RETRY_DELAY_MS = 700;
+const MAX_BODY_BYTES = 32_768;
 const RETRYABLE_STATUS_CODES = new Set([429, 503]);
 
 function getDisclaimer(language: Language): string {
@@ -208,6 +209,19 @@ export function createAdviseHandler(deps: AdviseHandlerDeps = {}) {
         return;
       }
 
+      const rawContentType = req.headers['content-type'];
+      const contentType = Array.isArray(rawContentType) ? rawContentType[0] : rawContentType;
+      if (!contentType || !contentType.toLowerCase().includes('application/json')) {
+        res.status(415).json({ error: 'Content-Type must be application/json.' });
+        return;
+      }
+
+      const serializedSize = JSON.stringify(req.body ?? '').length;
+      if (serializedSize > MAX_BODY_BYTES) {
+        res.status(413).json({ error: 'Request payload is too large.' });
+        return;
+      }
+
       const clientIp = getClientIp(req);
       const rate = checkRateLimit(clientIp, nowFn());
       if (!rate.allowed) {
@@ -258,6 +272,7 @@ export function createAdviseHandler(deps: AdviseHandlerDeps = {}) {
       const fallback = buildRuleAdvice(payload);
       res.status(200).json(fallback);
     } catch {
+      console.error('[api/advise] Unexpected handler failure');
       res.status(500).json({ error: 'Unable to process advisory request.' });
     }
   };

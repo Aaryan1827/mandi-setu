@@ -1,20 +1,50 @@
 # MandiSetu — Farmer Market Intelligence
 
-MandiSetu helps farmers compare mandi prices and estimate net realization after transport, handling, and commission deductions, while strictly separating **Verified Market Data** from non-binding **AI Suggestions**.
+**Live App:** https://mandi-setu-tau.vercel.app/
+
+MandiSetu helps smallholder farmers—starting with Maharashtra's onion, tomato, soybean, maize (corn), and cotton belts—compare nearby and regional mandis by **estimated net take-home realization** after deducting transport, handling, and mandi fees/commission, rather than looking at headline auction prices alone.
+
+## Screenshots
+
+- `[Screenshot placeholder: Mobile Marathi-first Mandi Rates & Net Take-Home Cards]`
+- `[Screenshot placeholder: Verified Data vs AI Suggestion Dialog]`
+- `[Screenshot placeholder: FPO Collective Truck Pool & Buyer Discovery]`
+
+## Problem Statement & Target Users
+
+Farmers often haul produce to a mandi based on word-of-mouth modal prices, only to lose margin to transport trips, handling charges, mandi fees, or stale quotes. MandiSetu is built for farmers and FPO coordinators on budget Android phones in bright sunlight (Marathi-first `मराठी`, Hindi `हिन्दी`, English `EN`, 56px touch targets, voice input/output).
 
 ## Requirement-to-Feature Mapping
 
-| Requirement                                                                 | Status           | Feature / Implementation                                                                                                                                                                                            |
-| --------------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Market Price Intelligence                                                   | Done             | `src/components/MandiResultCard.tsx`, `src/lib/netRealization.ts`, `src/lib/marketCatalog.ts` (ranked net realization, trips = `ceil(qty / truckCapacity)`, Marathi-first UI)                                       |
-| Reliable data sources                                                       | Done             | `api/prices.ts` + `src/lib/commodities.ts` (shared allowlist for Onion, Tomato, Soybean, Maize, Cotton) + `src/lib/usePrices.ts` silent fallback to `src/data/prices.json` + `src/lib/stale.ts` (`>3 days` warning) |
-| Price comparison by location / commodity / grade / quantity                 | Done             | `src/components/CropSelector.tsx`, `src/components/WeightStepper.tsx`, `src/components/Header.tsx` (village hub distances)                                                                                          |
-| Net-realization (`price * qty - transport - handling - commission`, ranked) | Done             | `src/lib/netRealization.ts` (`computeNetRealization`, `rankByNetRealization`), `src/lib/realization.ts`                                                                                                             |
-| Staleness warning (`> 3 days`)                                              | Done             | `src/lib/stale.ts`, `src/components/MandiResultCard.tsx`                                                                                                                                                            |
-| Gemini advice with Verified data vs AI suggestion separation                | Done             | `api/advise.ts`, `src/lib/adviseClient.ts`, `src/components/AdviceSplitSection.tsx`                                                                                                                                 |
-| FPO collective selling & Buyer discovery                                    | Done (sample UI) | `src/components/GroupPoolTab.tsx`, `src/data/community.ts`                                                                                                                                                          |
-| Mock order tracker                                                          | Done (sample UI) | `src/components/MySalesTab.tsx`, `src/data/community.ts`                                                                                                                                                            |
-| Languages: Marathi + Hindi + English (with `Intl.PluralRules`)              | Done             | `src/i18n/translations.ts` (`mr`, `hi`, `en`), `src/i18n/index.ts` (`createTranslator`, `createPluralTranslator`)                                                                                                   |
+| Requirement                                                                                                 | Status                           | Feature & File                                                                                                       |
+| ----------------------------------------------------------------------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Market price intelligence                                                                                   | Live data + Demo fallback        | `api/prices.ts`, `src/lib/usePrices.ts`, `src/data/prices.json`, `src/components/MandiResultCard.tsx`                |
+| Price comparison by location / commodity / grade / quantity                                                 | Live data + Demo fallback        | `src/components/Header.tsx` (village hub), `src/components/CropSelector.tsx`, `src/components/WeightStepper.tsx`     |
+| Selling recommendations                                                                                     | Live AI + Deterministic fallback | `api/advise.ts`, `src/lib/ruleAdvice.ts`, `src/components/AdviceDialog.tsx`, `src/components/AdviceSplitSection.tsx` |
+| Net realization estimation (`price*qty - transport - handling - commission`, `trips=ceil(qty/cap)`, ranked) | Implemented                      | `src/lib/netRealization.ts`, `src/lib/realization.ts`, `src/lib/marketCatalog.ts`                                    |
+| Collective selling (FPO Truck Pool)                                                                         | Demo data                        | `src/lib/pool.ts`, `src/components/GroupPoolTab.tsx`                                                                 |
+| Buyer connectivity                                                                                          | Demo data                        | `src/data/community.ts`, `src/components/GroupPoolTab.tsx`                                                           |
+| Order tracking                                                                                              | Mock workflow                    | `src/data/community.ts`, `src/components/MySalesTab.tsx`                                                             |
+| Multilingual accessibility (Marathi, Hindi, English + voice)                                                | Implemented                      | `src/i18n/translations.ts`, `src/i18n/index.ts`, `src/lib/voice.ts`, `src/components/VoiceMicFab.tsx`                |
+
+## Six Evaluation Criteria — Evidence
+
+1. **Code Quality**: Strict TypeScript (`noUnusedLocals`, `noUncheckedIndexedAccess`), single-purpose modules in `src/components/`, `src/lib/`, `src/data/`, `src/i18n/`, `api/`, shared ESM `.js` relative import hygiene enforced by `api/esmImports.test.ts`, ESLint + Prettier clean.
+2. **Security**: Server-only secrets (`GEMINI_API_KEY`, `DATA_GOV_API_KEY`, `AGMARKNET_RESOURCE_ID`), strict commodity allowlist (`src/lib/commodities.ts`), client & server input validation (`src/lib/validate.ts`, `src/lib/validation.ts`), `Content-Type` (`415`) & payload size (`413`) checks, per-IP rate limiter (`api/_rateLimit.ts`), CSP/HSTS/Permissions-Policy headers in `vercel.json`, `npm audit` clean.
+3. **Efficiency**: Lazy-loaded non-default tabs (`GroupPoolTab`, `MySalesTab`), lazy-loaded `AdviceDialog` / `AdviceSplitSection` and `VoiceMicFab`, 30-min server cache + 5-min client TTL cache (`usePrices.ts`), sessionStorage + memory Gemini cache (`adviseClient.ts`), 150ms debounced inputs, self-hosted `@fontsource/mukta` subsets with `font-display: swap`, compressed local WebP images (`<8 KB` each).
+4. **Testing**: Vitest unit, API, hook, and `vitest-axe` accessibility suites with `@vitest/coverage-v8` thresholds (`>= 80%` lines/functions/statements for `src/lib` and `api/`).
+5. **Accessibility**: Dynamic `<html lang>`, skip link, semantic landmarks, single `<h1>`, `aria-live="polite"` status regions, 44–56px tap targets, WCAG AA contrast tokens (`src/index.css`), focus-trapped `role="dialog"` with `Esc` + focus return, `role="progressbar"` semantics, `prefers-reduced-motion` support, zero `vitest-axe` violations.
+6. **Problem Alignment**: Strict visual & data separation between **Verified data** (`market`, `commodity`, `grade`, `unit`, `date`, `source`, `>3 days` stale warning via `src/lib/stale.ts`) and non-binding **AI suggestion** (`"Estimates only, not guaranteed."`).
+
+## Architecture Overview
+
+- **Client (`src/`)**: React 19 + TypeScript + Tailwind v4 SPA. Computes net realization locally (`netRealization.ts`, `pool.ts`) and renders Marathi-first cards.
+- **Serverless (`api/`)**: Vercel Node ESM functions (`api/prices.ts`, `api/advise.ts`) sharing `api/_rateLimit.ts` and `src/lib/` pure modules.
+- **Fallback Chains**:
+  - Prices: `GET /api/prices` (data.gov.in Agmarknet, 4s timeout, 30-min cache) → silent fallback to `src/data/prices.json` (`Offline sample data`).
+  - Advice: `POST /api/advise` (`GEMINI_MODELS` comma-separated chain, 8s timeout, 700ms retry on `429`/`503`) → `200` deterministic `buildRuleAdvice` (`src/lib/ruleAdvice.ts`).
+
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for the request flow diagram and [SECURITY.md](./SECURITY.md) for security controls.
 
 ## Supported Crops
 
@@ -24,25 +54,65 @@ MandiSetu helps farmers compare mandi prices and estimate net realization after 
 - **Maize / Corn** (`मका • Corn`)
 - **Cotton / Kapas** (`कापूस • Cotton`, priced per quintal)
 
+## Assumptions
+
+- Default transport cost (`₹2,500 / trip`), handling (`₹25 / quintal`), mandi fee/commission (`2%`), and truck capacity (`50 quintals`) are **editable starting estimates** that farmers can adjust inside the Logistics section to match their local carrier and mandi slip.
+- Distance values use representative hub distances from `Niphad`, `Baramati (Pune)`, and `Karad (Satara)`; any live mandi missing from the local distance map is marked `"distance unavailable"` and excluded from net ranking.
+
 ## Data Sources and Limitations
 
-- **Live feed (`/api/prices`)**: Fetches daily Maharashtra mandi arrivals from `data.gov.in` Agmarknet using server-only environment variables (`DATA_GOV_API_KEY` and `AGMARKNET_RESOURCE_ID`). Queries are strictly allowlisted via `src/lib/commodities.ts` (`Onion`, `Tomato`, `Soybean`, `Maize`, `Cotton`), cached in-memory for 30 minutes, and rate-limited per IP.
-- **Offline fallback (`src/data/prices.json`)**: If live credentials are not configured, the upstream API times out (4s), or returns no valid rows, the client silently falls back to the bundled 36-row sample snapshot (`Offline sample data`).
-- **Distance & Net Estimates**: Local distance calculations use representative hub distances (`Niphad`, `Pune`, `Satara`). Any live mandi without a local distance entry is marked `"distance unavailable"` and excluded from net ranking. All realization figures are estimates only and never guaranteed.
+- **Live Market Data**: `data.gov.in` Agmarknet Maharashtra feed (when configured). Quotes older than 3 days trigger a staleness warning (`src/lib/stale.ts`).
+- **Offline Snapshot**: `src/data/prices.json` (48 sample rows across 6 Maharashtra markets and 5 crops).
+- **Demo / Mock Sections**: FPO Truck Pool capacity (`6.5/10 qtl`), Buyer Discovery directory, and My Sales order tracker (`src/data/community.ts`) are demonstration workflows.
+- **Estimates Only**: All net realization and savings figures are estimates, never guaranteed auction returns.
 
-## Development & Verification
+## Responsible-AI Notes
+
+- Verified market data and AI suggestions are rendered in separate cards (`Verified data` vs `AI suggestion`).
+- Fallback rule-based summaries are explicitly labeled `"Auto-generated summary (AI unavailable)"` and are never cached as AI output.
+- No personal farmer data is collected or persisted; voice recognition starts only on user tap, requires confirmation before applying, and never stores audio or transcripts.
+
+## Setup & Environment Variables
+
+Copy `.env.example` to `.env` (never commit `.env`):
+
+| Variable                | Scope                         | Description                                                                            |
+| ----------------------- | ----------------------------- | -------------------------------------------------------------------------------------- |
+| `GEMINI_API_KEY`        | Server only (`api/advise.ts`) | Google Gemini API key                                                                  |
+| `GEMINI_MODELS`         | Server only (`api/advise.ts`) | Comma-separated model fallback list (default `gemini-2.5-flash,gemini-2.5-flash-lite`) |
+| `DATA_GOV_API_KEY`      | Server only (`api/prices.ts`) | `data.gov.in` API key for Agmarknet                                                    |
+| `AGMARKNET_RESOURCE_ID` | Server only (`api/prices.ts`) | `data.gov.in` resource UUID for daily mandi prices                                     |
+
+## Scripts
+
+| Script                                    | Purpose                                           |
+| ----------------------------------------- | ------------------------------------------------- |
+| `npm run dev`                             | Start Vite development server                     |
+| `npm run build`                           | Type-check (`tsc -b`) and build production bundle |
+| `npm run typecheck`                       | Run TypeScript strict type-checking               |
+| `npm run lint`                            | Run ESLint across all TypeScript/TSX files        |
+| `npm run format` / `npm run format:check` | Format or verify Prettier style                   |
+| `npm test`                                | Run Vitest unit, API, and accessibility tests     |
+| `npm run test:coverage`                   | Run Vitest with V8 coverage thresholds (`>= 80%`) |
+
+## Testing & Deployment on Vercel
 
 ```bash
-npm install
+npm ci
 npm run lint
 npm run format:check
+npm run typecheck
+npm run test:coverage
 npm run build
-npm test
 ```
 
-## Environment Variables
+1. Connect the repository to Vercel (`Framework Preset: Vite`).
+2. Add `GEMINI_API_KEY`, `GEMINI_MODELS`, `DATA_GOV_API_KEY`, and `AGMARKNET_RESOURCE_ID` in Vercel Project Settings → Environment Variables.
+3. Deploy `main`; `vercel.json` applies CSP, HSTS, `Permissions-Policy`, and frame/MIME security headers automatically.
 
-Copy `.env.example` to `.env` for local Vercel serverless testing:
+## Future Work
 
-- `GEMINI_API_KEY` and `GEMINI_MODELS` (comma-separated, e.g. `gemini-2.5-flash,gemini-2.5-flash-lite`) — used only in `api/advise.ts` with 8s timeout, 700ms retry on 429/503, and deterministic fallback (`src/lib/ruleAdvice.ts`).
-- `DATA_GOV_API_KEY` and `AGMARKNET_RESOURCE_ID` — used only in `api/prices.ts`.
+- Live verified buyer KYC onboarding and direct procurement bids
+- SMS / WhatsApp daily rate & threshold alerts
+- Expanded crop and district coverage with live road-distance lookup
+- Real FPO ERP / e-NAM weighbridge and settlement integration

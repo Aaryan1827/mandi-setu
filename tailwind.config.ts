@@ -27,7 +27,14 @@ const config: Config = {
         border: 'var(--color-border)',
       },
       fontFamily: {
-        sans: ['"Mukta"', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: [
+          '"Mukta"',
+          '"Noto Sans Devanagari"',
+          '"Kohinoor Devanagari"',
+          'system-ui',
+          '-apple-system',
+          'sans-serif',
+        ],
       },
     },
   },

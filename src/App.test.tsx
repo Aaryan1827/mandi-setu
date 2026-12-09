@@ -1,10 +1,16 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { resetClientPriceCache } from './lib/usePrices';
+
+beforeEach(() => {
+  resetClientPriceCache();
+});
 
 afterEach(() => {
+  resetClientPriceCache();
   cleanup();
   vi.restoreAllMocks();
   delete (window as unknown as Record<string, unknown>).speechSynthesis;
@@ -100,7 +106,9 @@ describe('MandiSetu redesigned UI', () => {
     (window as unknown as Record<string, unknown>).SpeechRecognition = MockRecognition;
 
     render(<App />);
-    expect(screen.getByRole('button', { name: 'बोला' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'बोला' }, { timeout: 3000 }),
+    ).toBeInTheDocument();
 
     const listenBtn = screen.getByRole('button', { name: 'ऐका' });
     fireEvent.click(listenBtn);
@@ -206,7 +214,7 @@ describe('MandiSetu redesigned UI', () => {
     topAdviceBtn.focus();
     fireEvent.click(topAdviceBtn);
 
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', {}, { timeout: 3000 });
     expect(dialog).toHaveAttribute('aria-modal', 'true');
 
     await waitFor(() => {
@@ -264,6 +272,7 @@ describe('MandiSetu redesigned UI', () => {
     expect(indicators.children).toHaveLength(5);
 
     cleanup();
+    resetClientPriceCache();
 
     // 2) Live older date
     vi.stubGlobal(
@@ -294,6 +303,7 @@ describe('MandiSetu redesigned UI', () => {
     expect(await screen.findByTestId('rates-status-chip')).toHaveTextContent('Live: 2026-12-01');
 
     cleanup();
+    resetClientPriceCache();
 
     // 3) Fallback
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));

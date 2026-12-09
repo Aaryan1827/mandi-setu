@@ -255,3 +255,5 @@ export function VoiceMicFab({ language, onVoiceResult, t }: VoiceMicFabProps) {
     </div>
   );
 }
+
+export default VoiceMicFab;

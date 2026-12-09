@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
 import { renderHook, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { usePrices } from './usePrices';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetClientPriceCache, usePrices } from './usePrices.js';
+
+beforeEach(() => {
+  resetClientPriceCache();
+});
 
 afterEach(() => {
+  resetClientPriceCache();
   vi.restoreAllMocks();
 });
 

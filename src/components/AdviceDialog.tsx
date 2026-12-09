@@ -96,7 +96,10 @@ export function AdviceDialog({ open, onClose, title, children, t }: AdviceDialog
         </div>
 
         {children}
+        {children}
       </div>
     </div>
   );
 }
+
+export default AdviceDialog;

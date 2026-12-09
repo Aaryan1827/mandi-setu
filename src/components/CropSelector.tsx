@@ -129,7 +129,7 @@ export function CropSelector({
                   alt={label}
                   width={64}
                   height={64}
-                  loading="eager"
+                  loading="lazy"
                   onError={() => setFailedImages((prev) => ({ ...prev, [crop.id]: true }))}
                   className="h-16 w-16 shrink-0 rounded-xl object-cover"
                 />

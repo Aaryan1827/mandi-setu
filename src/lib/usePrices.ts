@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import pricesJson from '../data/prices.json';
-import { validatePriceRow, type PriceRow } from './validate';
-import type { SupportedCrop } from './voice';
+import { validatePriceRow, type PriceRow } from './validate.js';
+import type { SupportedCrop } from './voice.js';
 
 export type PriceSourceMode = 'live' | 'fallback';
 
@@ -13,6 +13,22 @@ export interface UsePricesResult {
   error: string | null;
 }
 
+interface ClientCacheEntry {
+  rows: readonly PriceRow[];
+  updatedDate: string;
+  expiresAt: number;
+}
+
+const CLIENT_CACHE_TTL_MS = 5 * 60 * 1000;
+const clientPriceCache = new Map<SupportedCrop, ClientCacheEntry>();
+
+/**
+ * Clears the client-side live price TTL cache (intended for unit tests).
+ */
+export function resetClientPriceCache(): void {
+  clientPriceCache.clear();
+}
+
 const FALLBACK_ROWS: readonly PriceRow[] = (pricesJson as unknown[])
   .map((row) => validatePriceRow(row))
   .filter(
@@ -21,19 +37,33 @@ const FALLBACK_ROWS: readonly PriceRow[] = (pricesJson as unknown[])
   .map((res) => res.value);
 
 /**
- * Fetches live Maharashtra Agmarknet prices from /api/prices and silently falls back
- * to bundled sample data (src/data/prices.json) on any error or empty result.
+ * Fetches live Maharashtra Agmarknet prices from /api/prices (with 5-min client TTL cache)
+ * and silently falls back to bundled sample data (src/data/prices.json) on any error or empty result.
  *
  * @param commodity - Selected crop allowlist value.
  * @returns Memoized price rows, source mode ('live' | 'fallback'), date, and status flags.
  */
 export function usePrices(commodity: SupportedCrop): UsePricesResult {
-  const [liveRows, setLiveRows] = useState<readonly PriceRow[] | null>(null);
-  const [updatedDate, setUpdatedDate] = useState<string>('');
-  const [loading, setLoading] = useState<boolean>(true);
+  const cachedEntry = clientPriceCache.get(commodity);
+  const validCache = cachedEntry && cachedEntry.expiresAt > Date.now() ? cachedEntry : undefined;
+
+  const [liveRows, setLiveRows] = useState<readonly PriceRow[] | null>(
+    validCache ? validCache.rows : null,
+  );
+  const [updatedDate, setUpdatedDate] = useState<string>(validCache ? validCache.updatedDate : '');
+  const [loading, setLoading] = useState<boolean>(!validCache);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    const entry = clientPriceCache.get(commodity);
+    if (entry && entry.expiresAt > Date.now()) {
+      setLiveRows(entry.rows);
+      setUpdatedDate(entry.updatedDate);
+      setLoading(false);
+      setError(null);
+      return;
+    }
+
     let active = true;
     const controller = new AbortController();
 
@@ -64,13 +94,18 @@ export function usePrices(commodity: SupportedCrop): UsePricesResult {
           setLiveRows(null);
           setUpdatedDate('');
         } else {
+          const resolvedDate = payload.updatedDate || validated[0]?.date || '';
+          clientPriceCache.set(commodity, {
+            rows: validated,
+            updatedDate: resolvedDate,
+            expiresAt: Date.now() + CLIENT_CACHE_TTL_MS,
+          });
           setLiveRows(validated);
-          setUpdatedDate(payload.updatedDate || validated[0]?.date || '');
+          setUpdatedDate(resolvedDate);
         }
       } catch (err) {
         if (!active) return;
         if (err instanceof DOMException && err.name === 'AbortError') return;
-        // Silent fallback to offline sample dataset
         setLiveRows(null);
         setUpdatedDate('');
         setError(err instanceof Error ? err.message : 'Unavailable');
@@ -81,7 +116,7 @@ export function usePrices(commodity: SupportedCrop): UsePricesResult {
       }
     }
 
-    load();
+    void load();
     return () => {
       active = false;
       controller.abort();

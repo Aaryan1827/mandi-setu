@@ -1,12 +1,9 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { AdviceDialog } from './components/AdviceDialog';
-import { AdviceSplitSection } from './components/AdviceSplitSection';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { CropSelector, type CropPriceSummary } from './components/CropSelector';
 import { Header } from './components/Header';
 import { ShieldIcon, SparkleIcon } from './components/Icons';
 import { MandiResultCard } from './components/MandiResultCard';
 import { TabNav, type AppTab } from './components/TabNav';
-import { VoiceMicFab } from './components/VoiceMicFab';
 import {
   MAX_WEIGHT_QTL,
   MIN_WEIGHT_QTL,
@@ -27,10 +24,18 @@ import type { Language } from './lib/types';
 import { useDebouncedValue } from './lib/useDebouncedValue';
 import { usePrices } from './lib/usePrices';
 import { validateNetRealizationParams } from './lib/validate';
-import { isSpeechSynthesisSupported, speakText, type SupportedCrop } from './lib/voice';
+import {
+  isSpeechRecognitionSupported,
+  isSpeechSynthesisSupported,
+  speakText,
+  type SupportedCrop,
+} from './lib/voice';
 
 const GroupPoolTab = lazy(() => import('./components/GroupPoolTab'));
 const MySalesTab = lazy(() => import('./components/MySalesTab'));
+const AdviceDialog = lazy(() => import('./components/AdviceDialog'));
+const AdviceSplitSection = lazy(() => import('./components/AdviceSplitSection'));
+const VoiceMicFab = lazy(() => import('./components/VoiceMicFab'));
 
 /**
  * Root MandiSetu application: Marathi-first, mobile-first farmer market intelligence.
@@ -54,6 +59,7 @@ export function App() {
   const t = useMemo(() => createTranslator(language), [language]);
   const tPlural = useMemo(() => createPluralTranslator(language), [language]);
   const speechSupported = isSpeechSynthesisSupported();
+  const recognitionSupported = isSpeechRecognitionSupported();
   const debouncedInputs = useDebouncedValue(inputs, 150);
   const priceFeed = usePrices(crop);
 
@@ -121,37 +127,46 @@ export function App() {
     });
   }, [crop, debouncedInputs.grade, village, isWeightInRange, paramValidation, priceFeed.rows]);
 
-  function handleInputChange<K extends keyof LogisticsInputs>(field: K, value: LogisticsInputs[K]) {
-    setInputs((prev) => ({ ...prev, [field]: value }));
-  }
+  const handleInputChange = useCallback(
+    <K extends keyof LogisticsInputs>(field: K, value: LogisticsInputs[K]) => {
+      setInputs((prev) => ({ ...prev, [field]: value }));
+    },
+    [],
+  );
 
-  function handleCropChange(nextCrop: SupportedCrop) {
+  const handleCropChange = useCallback((nextCrop: SupportedCrop) => {
     setCrop(nextCrop);
     setInputs((prev) => ({ ...prev, grade: 'ALL' }));
-  }
+  }, []);
 
-  function handleSpeakCard(card: MandiCardViewModel) {
-    const summary = `${card.row.market} ${t('mandiSuffix')}, ${card.distanceKm} ${t('distanceUnit')}. ${t('takeHomeLabel')} ${formatInr(card.netRealization, language)}. ${t('estimatesNotGuaranteedNote')}`;
-    speakText(summary, language);
-  }
+  const handleSpeakCard = useCallback(
+    (card: MandiCardViewModel) => {
+      const summary = `${card.row.market} ${t('mandiSuffix')}, ${card.distanceKm} ${t('distanceUnit')}. ${t('takeHomeLabel')} ${formatInr(card.netRealization, language)}. ${t('estimatesNotGuaranteedNote')}`;
+      speakText(summary, language);
+    },
+    [language, t],
+  );
 
-  function handleSpeakOverview() {
+  const handleSpeakOverview = useCallback(() => {
     const top = cards[0];
     if (top) {
       handleSpeakCard(top);
     } else {
       speakText(t('appTagline'), language);
     }
-  }
+  }, [cards, handleSpeakCard, language, t]);
 
-  function handleVoiceParsed(parsed: { commodity?: SupportedCrop; quantity?: number }) {
-    if (parsed.commodity) {
-      handleCropChange(parsed.commodity);
-    }
-    if (parsed.quantity !== undefined) {
-      handleInputChange('quantity', parsed.quantity);
-    }
-  }
+  const handleVoiceParsed = useCallback(
+    (parsed: { commodity?: SupportedCrop; quantity?: number }) => {
+      if (parsed.commodity) {
+        handleCropChange(parsed.commodity);
+      }
+      if (parsed.quantity !== undefined) {
+        handleInputChange('quantity', parsed.quantity);
+      }
+    },
+    [handleCropChange, handleInputChange],
+  );
 
   const dataSourceBadgeText =
     priceFeed.mode === 'live'
@@ -297,30 +312,38 @@ export function App() {
         )}
       </main>
 
-      <AdviceDialog
-        open={adviceOpen}
-        onClose={() => setAdviceOpen(false)}
-        title={t('aiCardTitle')}
-        t={t}
-      >
-        <AdviceSplitSection
-          crop={crop}
-          language={language}
-          quantity={debouncedInputs.quantity}
-          transportCostPerTrip={debouncedInputs.transportCostPerTrip}
-          handlingPerUnit={debouncedInputs.handlingPerUnit}
-          farmerNotes={debouncedInputs.farmerNotes}
-          cards={cards}
-          hasValidationErrors={!isWeightInRange || !paramValidation.ok}
-          t={t}
-        />
-      </AdviceDialog>
+      {adviceOpen && (
+        <Suspense fallback={null}>
+          <AdviceDialog
+            open={adviceOpen}
+            onClose={() => setAdviceOpen(false)}
+            title={t('aiCardTitle')}
+            t={t}
+          >
+            <AdviceSplitSection
+              crop={crop}
+              language={language}
+              quantity={debouncedInputs.quantity}
+              transportCostPerTrip={debouncedInputs.transportCostPerTrip}
+              handlingPerUnit={debouncedInputs.handlingPerUnit}
+              farmerNotes={debouncedInputs.farmerNotes}
+              cards={cards}
+              hasValidationErrors={!isWeightInRange || !paramValidation.ok}
+              t={t}
+            />
+          </AdviceDialog>
+        </Suspense>
+      )}
 
       <footer className="mx-auto max-w-5xl px-4 py-4 text-base text-ink-muted sm:px-6">
         {t('footerDisclaimer')}
       </footer>
 
-      <VoiceMicFab language={language} onVoiceResult={handleVoiceParsed} t={t} />
+      {recognitionSupported && (
+        <Suspense fallback={null}>
+          <VoiceMicFab language={language} onVoiceResult={handleVoiceParsed} t={t} />
+        </Suspense>
+      )}
     </div>
   );
 }

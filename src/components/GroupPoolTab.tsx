@@ -84,7 +84,7 @@ export default function GroupPoolTab({
               {t('fpoPoolTitle')}
             </h2>
           </div>
-          <p className="mt-1 text-base font-semibold">{t('poolTargetMarket')}</p>
+          <p className="mt-1 text-lg font-bold">{t('poolTargetMarket')}</p>
         </div>
 
         <div className="space-y-4 p-5">

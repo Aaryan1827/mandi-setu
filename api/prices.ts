@@ -244,6 +244,7 @@ export function createPricesHandler(deps: PricesHandlerDeps = {}) {
         cached: false,
       });
     } catch {
+      console.error('[api/prices] Upstream fetch or parse failed');
       res.setHeader('Cache-Control', 'no-store');
       res.status(502).json({ error: 'Failed to fetch live market prices.' });
     } finally {

@@ -42,18 +42,44 @@ function getTranslatedVoiceError(code: VoiceErrorCode, t: Translator): string {
 }
 
 /**
- * Floating "Speak / बोला" voice button using Web Speech API SpeechRecognition.
- * Gracefully hidden when unsupported. Starts mic only on user tap, falls back mr-IN -> hi-IN -> en-IN
- * on language-not-supported, and asks user to confirm recognized transcript before applying.
+ * Round 56px mic-only floating action button using Web Speech API SpeechRecognition.
+ * Gracefully hidden when unsupported. Shrinks & dims to 70% while scrolling down;
+ * restores on scroll up, hover, or focus.
  */
 export function VoiceMicFab({ language, onVoiceResult, t }: VoiceMicFabProps) {
   const supported = isSpeechRecognitionSupported();
   const [listening, setListening] = useState(false);
+  const [scrollingDown, setScrollingDown] = useState(false);
   const [hintDismissed, setHintDismissed] = useState(false);
   const [hasUsedOnce, setHasUsedOnce] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingConfirmation | null>(null);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const lastScrollYRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    lastScrollYRef.current = window.scrollY;
+    let ticking = false;
+
+    function onScroll() {
+      if (ticking) return;
+      ticking = true;
+      window.requestAnimationFrame(() => {
+        const currentY = window.scrollY;
+        if (currentY > lastScrollYRef.current + 6) {
+          setScrollingDown(true);
+        } else if (currentY < lastScrollYRef.current - 6) {
+          setScrollingDown(false);
+        }
+        lastScrollYRef.current = currentY;
+        ticking = false;
+      });
+    }
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     if (!statusMessage || listening || pending) return;
@@ -142,9 +168,15 @@ export function VoiceMicFab({ language, onVoiceResult, t }: VoiceMicFabProps) {
   }
 
   const showTooltip = Boolean(statusMessage && !hintDismissed && !pending);
+  const micLabel = listening ? t('listeningStateLabel') : t('speakBtnLabel');
 
   return (
     <div className="fixed right-4 bottom-[calc(var(--bottom-nav-height)+12px+env(safe-area-inset-bottom))] z-40 flex flex-col items-end gap-2 md:bottom-6">
+      {/* Screen-reader live announcement for listening state */}
+      <span className="sr-only" aria-live="polite">
+        {listening ? t('listeningStateLabel') : ''}
+      </span>
+
       {pending && (
         <div
           role="status"
@@ -205,16 +237,19 @@ export function VoiceMicFab({ language, onVoiceResult, t }: VoiceMicFabProps) {
 
         <button
           type="button"
+          aria-label={micLabel}
+          title={micLabel}
           aria-pressed={listening}
           onClick={handleMicTap}
-          className={`inline-flex min-h-[56px] min-w-[56px] items-center gap-2 rounded-full px-5 text-base font-bold shadow-lg transition ${
+          className={`inline-flex h-[56px] w-[56px] items-center justify-center rounded-full shadow-lg transition hover:scale-100 hover:opacity-100 focus-visible:scale-100 focus-visible:opacity-100 ${
             listening
-              ? 'border-2 border-pool bg-pool-bg text-pool-ink'
-              : 'bg-brand text-surface hover:opacity-95'
+              ? 'border-2 border-pool bg-pool-bg text-pool-ink ring-4 ring-pool/50 motion-safe:animate-pulse'
+              : scrollingDown
+                ? 'scale-90 bg-brand text-surface opacity-70'
+                : 'scale-100 bg-brand text-surface opacity-100'
           }`}
         >
-          <MicIcon />
-          <span>{listening ? t('listeningStateLabel') : t('speakBtnLabel')}</span>
+          <MicIcon className="h-6 w-6" />
         </button>
       </div>
     </div>

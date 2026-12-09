@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { AdviceDialog } from './components/AdviceDialog';
 import { AdviceSplitSection } from './components/AdviceSplitSection';
-import { CropSelector } from './components/CropSelector';
+import { CropSelector, type CropPriceSummary } from './components/CropSelector';
 import { Header } from './components/Header';
 import { ShieldIcon, SparkleIcon } from './components/Icons';
 import { MandiResultCard } from './components/MandiResultCard';
@@ -14,10 +14,12 @@ import {
   type LogisticsInputs,
 } from './components/WeightStepper';
 import { createPluralTranslator, createTranslator } from './i18n';
+import { COMMODITIES } from './lib/commodities';
 import { formatInr } from './lib/format';
 import {
   buildMandiCards,
   getGradesForCrop,
+  getValidatedPrices,
   type MandiCardViewModel,
   type VillageHub,
 } from './lib/marketCatalog';
@@ -60,6 +62,34 @@ export function App() {
   }, [language]);
 
   const grades = useMemo(() => getGradesForCrop(crop, priceFeed.rows), [crop, priceFeed.rows]);
+
+  const todayIsoDate = useMemo(() => new Date().toISOString().slice(0, 10), []);
+
+  const priceRanges = useMemo(() => {
+    const allBaseline = getValidatedPrices();
+    const map: Partial<Record<SupportedCrop, CropPriceSummary>> = {};
+
+    for (const entry of COMMODITIES) {
+      const rows =
+        entry.id === crop && priceFeed.rows.length > 0
+          ? priceFeed.rows
+          : allBaseline.filter((r) => r.commodity === entry.id);
+      if (rows.length === 0) continue;
+
+      let minPrice = Number.POSITIVE_INFINITY;
+      let maxPrice = 0;
+      let latestDate = '';
+      for (const r of rows) {
+        if (r.minPrice < minPrice) minPrice = r.minPrice;
+        if (r.maxPrice > maxPrice) maxPrice = r.maxPrice;
+        if (r.date > latestDate) latestDate = r.date;
+      }
+      if (Number.isFinite(minPrice) && maxPrice > 0) {
+        map[entry.id] = { minPrice, maxPrice, date: latestDate };
+      }
+    }
+    return map;
+  }, [crop, priceFeed.rows]);
 
   const isWeightInRange =
     Number.isFinite(debouncedInputs.quantity) &&
@@ -141,6 +171,9 @@ export function App() {
         language={language}
         village={village}
         speechSupported={speechSupported}
+        priceMode={priceFeed.mode}
+        priceUpdatedDate={priceFeed.updatedDate}
+        todayIsoDate={todayIsoDate}
         onLanguageChange={setLanguage}
         onVillageChange={setVillage}
         onSpeakOverview={handleSpeakOverview}
@@ -152,7 +185,13 @@ export function App() {
       <main id="main-content" className="mx-auto max-w-5xl space-y-6 px-4 py-5 sm:px-6">
         {activeTab === 'rates' && (
           <>
-            <CropSelector selectedCrop={crop} onSelectCrop={handleCropChange} t={t} />
+            <CropSelector
+              selectedCrop={crop}
+              priceRanges={priceRanges}
+              language={language}
+              onSelectCrop={handleCropChange}
+              t={t}
+            />
 
             <WeightStepper
               inputs={inputs}
@@ -185,14 +224,17 @@ export function App() {
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setAdviceOpen(true)}
-                className="inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-brand px-5 text-base font-bold text-surface shadow-sm hover:opacity-95 sm:w-auto"
-              >
-                <SparkleIcon />
-                <span>{t('checkAiAdviceBtn')}</span>
-              </button>
+              <div className="space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => setAdviceOpen(true)}
+                  className="ai-cta-glow inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-brand to-brand-light px-6 text-base font-bold text-surface transition hover:opacity-95 sm:w-auto"
+                >
+                  <SparkleIcon />
+                  <span>{t('checkAiAdviceBtn')}</span>
+                </button>
+                <p className="text-base font-medium text-ink-muted">{t('aiAdviceCaption')}</p>
+              </div>
 
               {excludedMarkets.length > 0 && (
                 <p className="rounded-xl border border-border bg-surface px-3.5 py-2 text-base text-ink-muted">

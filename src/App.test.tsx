@@ -220,4 +220,101 @@ describe('MandiSetu redesigned UI', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(topAdviceBtn).toHaveFocus();
   });
+
+  it('renders Live Rates chip for live-today, live-older, and fallback states, and aria-hidden header SVG', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+
+    // 1) Live today
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          rows: [
+            {
+              market: 'Lasalgaon',
+              commodity: 'Onion',
+              grade: 'Grade A',
+              unit: '₹/quintal',
+              modalPrice: 2650,
+              minPrice: 2350,
+              maxPrice: 2850,
+              date: today,
+              source: 'data.gov.in Agmarknet',
+            },
+          ],
+          updatedDate: today,
+        }),
+      }),
+    );
+
+    const { container } = render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'EN' }));
+    expect(await screen.findByTestId('rates-status-chip')).toHaveTextContent(
+      'Live Mandi Rates: Today',
+    );
+
+    // Header sketch SVG wrapper must be aria-hidden
+    const header = container.querySelector('header');
+    const sketchWrapper = header?.querySelector('[aria-hidden="true"]');
+    expect(sketchWrapper).toBeInTheDocument();
+
+    // Carousel indicator count equals crop count (5)
+    const indicators = screen.getByTestId('crop-carousel-indicators');
+    expect(indicators.children).toHaveLength(5);
+
+    cleanup();
+
+    // 2) Live older date
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          rows: [
+            {
+              market: 'Lasalgaon',
+              commodity: 'Onion',
+              grade: 'Grade A',
+              unit: '₹/quintal',
+              modalPrice: 2650,
+              minPrice: 2350,
+              maxPrice: 2850,
+              date: '2026-12-01',
+              source: 'data.gov.in Agmarknet',
+            },
+          ],
+          updatedDate: '2026-12-01',
+        }),
+      }),
+    );
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'EN' }));
+    expect(await screen.findByTestId('rates-status-chip')).toHaveTextContent('Live: 2026-12-01');
+
+    cleanup();
+
+    // 3) Fallback
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'EN' }));
+    expect(await screen.findByTestId('rates-status-chip')).toHaveTextContent('Sample data');
+  });
+
+  it('opens grade pill popover and filters results by grade', () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'EN' }));
+
+    const gradePill = screen.getByRole('button', { name: /Grade:\s*All grades/i });
+    expect(gradePill).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(gradePill);
+    expect(gradePill).toHaveAttribute('aria-expanded', 'true');
+
+    const gradeAOption = screen.getByRole('option', { name: 'Grade A' });
+    fireEvent.click(gradeAOption);
+
+    expect(screen.getByRole('button', { name: /Grade:\s*Grade A/i })).toBeInTheDocument();
+  });
 });

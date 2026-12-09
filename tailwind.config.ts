@@ -10,6 +10,7 @@ const config: Config = {
         ink: 'var(--color-ink)',
         'ink-muted': 'var(--color-ink-muted)',
         brand: 'var(--color-brand)',
+        'brand-light': 'var(--color-brand-light)',
         'brand-tint': 'var(--color-brand-tint)',
         cash: 'var(--color-cash)',
         'cash-bg': 'var(--color-cash-bg)',

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Translator } from '../i18n';
 import type { VillageHub } from '../lib/marketCatalog';
 import type { Language } from '../lib/types';
@@ -43,6 +44,7 @@ export function Header({
   onSpeakOverview,
   t,
 }: HeaderProps) {
+  const [logoFailed, setLogoFailed] = useState(false);
   const isLiveToday = priceMode === 'live' && priceUpdatedDate === todayIsoDate;
   const chipLabel =
     priceMode === 'live'
@@ -52,15 +54,27 @@ export function Header({
       : t('sampleDataChip');
 
   return (
-    <header className="relative overflow-hidden bg-gradient-to-r from-brand to-brand-light text-surface shadow-sm">
+    <header className="relative overflow-hidden bg-header text-surface shadow-sm">
       <HeaderSketchBg />
 
       <div className="relative z-10 mx-auto flex max-w-5xl flex-col gap-3 px-4 py-4 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-surface/15 text-surface">
-              <LogoMark className="h-7 w-7" />
-            </span>
+            {logoFailed ? (
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-surface/15 text-surface">
+                <LogoMark className="h-7 w-7" />
+              </span>
+            ) : (
+              <img
+                src="/logo.webp"
+                alt=""
+                aria-hidden="true"
+                width={52}
+                height={52}
+                onError={() => setLogoFailed(true)}
+                className="h-13 w-13 shrink-0 rounded-2xl object-cover shadow-xs"
+              />
+            )}
             <div>
               <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{t('appName')}</h1>
               <p className="text-base text-surface/95">{t('appTagline')}</p>

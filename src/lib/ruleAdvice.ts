@@ -7,6 +7,7 @@ import type { AdviseRequestPayload, AdviseResponsePayload, Language } from '../t
 import { isQuoteStale } from './stale.js';
 
 type MarketItem = AdviseRequestPayload['topMarkets'][number];
+type AdviceCopy = Pick<AdviseResponsePayload, 'suggestion' | 'keyRisks' | 'actionChecklist'>;
 
 interface AdviceCopyContext {
   commodity: string;
@@ -27,10 +28,7 @@ function formatRupees(value: number): string {
   return `₹${Math.round(value).toLocaleString('en-IN')}`;
 }
 
-function buildMrCopy(c: AdviceCopyContext): Pick<
-  AdviseResponsePayload,
-  'suggestion' | 'keyRisks' | 'actionChecklist'
-> {
+function buildMrCopy(c: AdviceCopyContext): AdviceCopy {
   const diffLine =
     c.best.market === c.nearest.market
       ? `सर्वात जवळची ${c.nearest.market} मंडीच सर्वाधिक निव्वळ उत्पन्न देते.`
@@ -53,10 +51,7 @@ function buildMrCopy(c: AdviceCopyContext): Pick<
   };
 }
 
-function buildHiCopy(c: AdviceCopyContext): Pick<
-  AdviseResponsePayload,
-  'suggestion' | 'keyRisks' | 'actionChecklist'
-> {
+function buildHiCopy(c: AdviceCopyContext): AdviceCopy {
   const diffLine =
     c.best.market === c.nearest.market
       ? `सबसे नजदीकी ${c.nearest.market} मंडी ही सबसे अधिक शुद्ध प्राप्ति दे रही है।`
@@ -79,10 +74,7 @@ function buildHiCopy(c: AdviceCopyContext): Pick<
   };
 }
 
-function buildEnCopy(c: AdviceCopyContext): Pick<
-  AdviseResponsePayload,
-  'suggestion' | 'keyRisks' | 'actionChecklist'
-> {
+function buildEnCopy(c: AdviceCopyContext): AdviceCopy {
   const diffLine =
     c.best.market === c.nearest.market
       ? `The nearest market (${c.nearest.market}) also gives the highest estimated net return.`
@@ -105,9 +97,14 @@ function buildEnCopy(c: AdviceCopyContext): Pick<
   };
 }
 
+function selectLocalizedCopy(language: Language, ctx: AdviceCopyContext): AdviceCopy {
+  if (language === 'mr') return buildMrCopy(ctx);
+  if (language === 'hi') return buildHiCopy(ctx);
+  return buildEnCopy(ctx);
+}
+
 /**
- * Generates deterministic, plain-language advisory in en/hi/mr from ranked market data
- * without inventing any numbers.
+ * Generates deterministic, plain-language advisory in en/hi/mr from ranked market data.
  */
 export function buildRuleAdvice(payload: AdviseRequestPayload): AdviseResponsePayload {
   const best = [...payload.topMarkets].sort(
@@ -147,13 +144,13 @@ export function buildRuleAdvice(payload: AdviseRequestPayload): AdviseResponsePa
       (m) =>
         `${m.market}: ${formatRupees(m.modalPricePerQuintal)} (${m.unit}, ${m.grade}, ${m.date}, ${m.source})`,
     );
-
-  const copy =
-    payload.language === 'mr'
-      ? buildMrCopy(ctx)
-      : payload.language === 'hi'
-        ? buildHiCopy(ctx)
-        : buildEnCopy(ctx);
-
-  return { source: 'fallback', model: 'rule-based', verifiedFacts, ...copy, summary: copy.suggestion, disclaimer };
+  const copy = selectLocalizedCopy(payload.language, ctx);
+  return {
+    source: 'fallback',
+    model: 'rule-based',
+    verifiedFacts,
+    ...copy,
+    summary: copy.suggestion,
+    disclaimer,
+  };
 }

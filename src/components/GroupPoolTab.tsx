@@ -9,7 +9,12 @@ import { filterBuyersByCropAndQty } from '../lib/buyers.js';
 import { formatInr } from '../lib/format.js';
 import type { MandiCardViewModel } from '../lib/marketCatalog.js';
 import { calculatePoolComparison } from '../lib/pool.js';
-import type { Language, SupportedCrop, VerifiedBuyerItem } from '../types/index.js';
+import type {
+  Language,
+  PoolCalculationResult,
+  SupportedCrop,
+  VerifiedBuyerItem,
+} from '../types/index.js';
 import { BuyerList } from './BuyerList.js';
 import { CheckIcon, TruckIcon } from './Icons.js';
 
@@ -25,35 +30,58 @@ interface GroupPoolTabProps {
   t: Translator;
 }
 
-function getCapacityNotice(
-  remainingSpace: number,
-  fitQty: number,
-  overflowQty: number,
-  t: Translator,
-): string | null {
-  if (remainingSpace === 0) return t('poolFullNote');
-  if (overflowQty > 0) {
+function getCapacityNotice(calc: PoolCalculationResult, t: Translator): string | null {
+  if (calc.remainingSpace === 0) return t('poolFullNote');
+  if (calc.overflowQty > 0) {
     return t('poolFitsPartNote')
-      .replace('{fit}', String(fitQty))
-      .replace('{overflow}', String(overflowQty));
+      .replace('{fit}', String(calc.fitQty))
+      .replace('{overflow}', String(calc.overflowQty));
   }
   return null;
 }
 
-/**
- * Displays FPO Truck Pool capacity-aware comparison and filtered verified-demo buyers.
- */
-export default function GroupPoolTab({
-  crop,
-  topCard,
-  quantity,
-  truckCapacity,
-  transportCostPerTrip,
+function PoolComparisonGrid({
+  calc,
   language,
-  onJoinPool,
-  onSendBuyerRequest,
   t,
-}: GroupPoolTabProps) {
+}: {
+  calc: PoolCalculationResult;
+  language: Language;
+  t: Translator;
+}) {
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="rounded-xl border border-border bg-bg p-3.5">
+        <p className="text-base font-medium text-ink-muted">{t('soloNetLabel')}</p>
+        <p className="mt-1 text-xl font-bold text-ink">{formatInr(calc.netSolo, language)}</p>
+      </div>
+      <div className="rounded-xl border border-cash/30 bg-cash-bg p-3.5">
+        <p className="text-base font-medium text-ink-muted">{t('pooledNetLabel')}</p>
+        <p className="mt-1 text-[28px] leading-tight font-bold text-cash">
+          {formatInr(calc.netPooled, language)}
+        </p>
+      </div>
+      <div className="rounded-xl border border-pool bg-pool-bg p-3.5">
+        <p className="text-base font-semibold text-pool-ink">{t('poolSavingsLabel')}</p>
+        <p className="mt-1 text-xl font-bold text-pool-ink">+ {formatInr(calc.saving, language)}</p>
+      </div>
+    </div>
+  );
+}
+
+/** Displays FPO Truck Pool capacity-aware comparison and filtered verified-demo buyers. */
+export default function GroupPoolTab(props: GroupPoolTabProps) {
+  const {
+    crop,
+    topCard,
+    quantity,
+    truckCapacity,
+    transportCostPerTrip,
+    language,
+    onJoinPool,
+    onSendBuyerRequest,
+    t,
+  } = props;
   const [joinedPool, setJoinedPool] = useState(false);
 
   const fillPercent = Math.round(
@@ -81,14 +109,7 @@ export default function GroupPoolTab({
     () => filterBuyersByCropAndQty(SAMPLE_BUYERS, crop, quantity),
     [crop, quantity],
   );
-
-  const capacityNotice = getCapacityNotice(
-    poolCalc.remainingSpace,
-    poolCalc.fitQty,
-    poolCalc.overflowQty,
-    t,
-  );
-
+  const capacityNotice = getCapacityNotice(poolCalc, t);
   const formulaSummary = t('poolFormulaSummary')
     .replace('{solo}', formatInr(poolCalc.soloTransport, language))
     .replace('{qty}', String(quantity))
@@ -97,13 +118,6 @@ export default function GroupPoolTab({
     .replace('{fit}', String(poolCalc.fitQty))
     .replace('{pooled}', formatInr(poolCalc.pooledTransport, language))
     .replace('{saving}', formatInr(poolCalc.saving, language));
-
-  function handlePoolClick() {
-    if (!joinedPool) {
-      setJoinedPool(true);
-      onJoinPool(poolCalc.netPooled);
-    }
-  }
 
   return (
     <div className="space-y-6">
@@ -148,39 +162,22 @@ export default function GroupPoolTab({
               {capacityNotice}
             </p>
           )}
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border border-border bg-bg p-3.5">
-              <p className="text-base font-medium text-ink-muted">{t('soloNetLabel')}</p>
-              <p className="mt-1 text-xl font-bold text-ink">
-                {formatInr(poolCalc.netSolo, language)}
-              </p>
-            </div>
-            <div className="rounded-xl border border-cash/30 bg-cash-bg p-3.5">
-              <p className="text-base font-medium text-ink-muted">{t('pooledNetLabel')}</p>
-              <p className="mt-1 text-[28px] leading-tight font-bold text-cash">
-                {formatInr(poolCalc.netPooled, language)}
-              </p>
-            </div>
-            <div className="rounded-xl border border-pool bg-pool-bg p-3.5">
-              <p className="text-base font-semibold text-pool-ink">{t('poolSavingsLabel')}</p>
-              <p className="mt-1 text-xl font-bold text-pool-ink">
-                + {formatInr(poolCalc.saving, language)}
-              </p>
-            </div>
-          </div>
-
+          <PoolComparisonGrid calc={poolCalc} language={language} t={t} />
           <details className="rounded-xl border border-border bg-bg p-3">
             <summary className="cursor-pointer text-base font-bold text-ink">
               {t('howCalculatedTitle')}
             </summary>
             <p className="mt-2 text-base text-ink-muted">{formulaSummary}</p>
           </details>
-
           <button
             type="button"
             aria-pressed={joinedPool}
-            onClick={handlePoolClick}
+            onClick={() => {
+              if (!joinedPool) {
+                setJoinedPool(true);
+                onJoinPool(poolCalc.netPooled);
+              }
+            }}
             className={`inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl px-5 text-base font-bold transition sm:w-auto ${
               joinedPool
                 ? 'border-2 border-brand bg-brand-tint text-brand'
@@ -190,11 +187,9 @@ export default function GroupPoolTab({
             {joinedPool ? <CheckIcon /> : <TruckIcon />}
             <span>{joinedPool ? t('joinedPoolBtn') : t('joinPoolBtn')}</span>
           </button>
-
           <p className="text-base text-ink-muted">{t('estimatesNotGuaranteedNote')}</p>
         </div>
       </section>
-
       <BuyerList buyers={matchingBuyers} onSendRequest={onSendBuyerRequest} t={t} />
     </div>
   );

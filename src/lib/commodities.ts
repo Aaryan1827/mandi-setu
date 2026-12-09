@@ -67,10 +67,7 @@ export function matchAllowlistedCommodity(raw: unknown): SupportedCrop | null {
   if (!normalized) return null;
 
   for (const entry of COMMODITIES) {
-    if (
-      entry.id.toLowerCase() === normalized ||
-      entry.agmarknetName.toLowerCase() === normalized
-    ) {
+    if (entry.id.toLowerCase() === normalized || entry.agmarknetName.toLowerCase() === normalized) {
       return entry.id;
     }
   }

@@ -40,6 +40,15 @@ function getTranslatedVoiceError(code: VoiceErrorCode, t: Translator): string {
   return map[code];
 }
 
+function getFabButtonStyle(listening: boolean, scrollingDown: boolean): string {
+  if (listening) {
+    return 'border-2 border-pool bg-pool-bg text-pool-ink ring-4 ring-pool/50 motion-safe:animate-pulse';
+  }
+  return scrollingDown
+    ? 'scale-90 bg-brand text-surface opacity-70'
+    : 'scale-100 bg-brand text-surface opacity-100';
+}
+
 function useScrollDirection(): boolean {
   const [scrollingDown, setScrollingDown] = useState(false);
   const lastYRef = useRef<number>(0);
@@ -66,11 +75,8 @@ function useScrollDirection(): boolean {
   return scrollingDown;
 }
 
-/**
- * Floating 56px mic button that dims while scrolling down, starts only on tap, and confirms transcripts.
- */
+/** Floating 56px mic button that dims while scrolling down and confirms transcripts. */
 export default function VoiceMicFab({ language, onVoiceResult, t }: VoiceMicFabProps) {
-  const supported = isSpeechRecognitionSupported();
   const scrollingDown = useScrollDirection();
   const [listening, setListening] = useState(false);
   const [hintDismissed, setHintDismissed] = useState(false);
@@ -85,7 +91,7 @@ export default function VoiceMicFab({ language, onVoiceResult, t }: VoiceMicFabP
     return () => window.clearTimeout(timer);
   }, [statusMessage, listening, pending]);
 
-  if (!supported) return null;
+  if (!isSpeechRecognitionSupported()) return null;
 
   function startWithLangChain(langs: string[], index: number) {
     const langCode = langs[index];
@@ -136,11 +142,6 @@ export default function VoiceMicFab({ language, onVoiceResult, t }: VoiceMicFabP
   }
 
   const micLabel = listening ? t('listeningStateLabel') : t('speakBtnLabel');
-  const buttonStyle = listening
-    ? 'border-2 border-pool bg-pool-bg text-pool-ink ring-4 ring-pool/50 motion-safe:animate-pulse'
-    : scrollingDown
-      ? 'scale-90 bg-brand text-surface opacity-70'
-      : 'scale-100 bg-brand text-surface opacity-100';
 
   return (
     <div className="fixed right-4 bottom-[calc(var(--bottom-nav-height)+12px+env(safe-area-inset-bottom))] z-40 flex flex-col items-end gap-2 md:bottom-6">
@@ -197,7 +198,7 @@ export default function VoiceMicFab({ language, onVoiceResult, t }: VoiceMicFabP
           onClick={() =>
             listening ? handleStop() : startWithLangChain(getSpeechFallbackChain(language), 0)
           }
-          className={`inline-flex h-[56px] w-[56px] items-center justify-center rounded-full shadow-lg transition hover:scale-100 hover:opacity-100 focus-visible:scale-100 focus-visible:opacity-100 ${buttonStyle}`}
+          className={`inline-flex h-[56px] w-[56px] items-center justify-center rounded-full shadow-lg transition hover:scale-100 hover:opacity-100 focus-visible:scale-100 focus-visible:opacity-100 ${getFabButtonStyle(listening, scrollingDown)}`}
         >
           <MicIcon className="h-6 w-6" />
         </button>

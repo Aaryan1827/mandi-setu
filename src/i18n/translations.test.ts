@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { en } from './en.js';
 import { hi } from './hi.js';
-import { createPluralTranslator } from './index.js';
 import { mr } from './mr.js';
 import { PLURAL_BASES } from './schema.js';
+import { createPluralTranslator } from './index.js';
 
 describe('i18n translation parity', () => {
   it('has identical keys across English, Hindi, and Marathi dictionaries', () => {

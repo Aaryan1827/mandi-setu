@@ -12,9 +12,21 @@ interface AdviceResultBodyProps {
   t: Translator;
 }
 
-/**
- * Renders advisory summary, cached badge, fallback retry CTA, risks, and checklist.
- */
+function AdviceBulletList({ title, items }: { title: string; items: readonly string[] }) {
+  if (items.length === 0) return null;
+  return (
+    <div>
+      <h3 className="text-base font-bold text-ink">{title}</h3>
+      <ul className="mt-1 list-disc space-y-1 pl-5 text-base text-ink">
+        {items.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Renders advisory summary, cached badge, fallback retry CTA, risks, and checklist. */
 export function AdviceResultBody({ advisory, loading, onRetryAi, t }: AdviceResultBodyProps) {
   const isFallback = advisory.source === 'fallback';
 
@@ -38,33 +50,11 @@ export function AdviceResultBody({ advisory, loading, onRetryAi, t }: AdviceResu
           </button>
         )}
       </div>
-
       <p className="text-base leading-relaxed text-ink">
         {advisory.suggestion || advisory.summary}
       </p>
-
-      {advisory.keyRisks.length > 0 && (
-        <div>
-          <h3 className="text-base font-bold text-ink">{t('aiKeyRisksTitle')}</h3>
-          <ul className="mt-1 list-disc space-y-1 pl-5 text-base text-ink">
-            {advisory.keyRisks.map((risk) => (
-              <li key={risk}>{risk}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {advisory.actionChecklist.length > 0 && (
-        <div>
-          <h3 className="text-base font-bold text-ink">{t('aiChecklistTitle')}</h3>
-          <ul className="mt-1 list-disc space-y-1 pl-5 text-base text-ink">
-            {advisory.actionChecklist.map((step) => (
-              <li key={step}>{step}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-
+      <AdviceBulletList title={t('aiKeyRisksTitle')} items={advisory.keyRisks} />
+      <AdviceBulletList title={t('aiChecklistTitle')} items={advisory.actionChecklist} />
       <p className="border-t border-border pt-2 text-base font-bold text-ai">
         {advisory.disclaimer}
       </p>

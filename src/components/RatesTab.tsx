@@ -1,17 +1,17 @@
 /**
  * Rates tab container: CropSelector, WeightStepper, DataLegend, AI advice CTA, and MandiResultCards.
  */
+import type { PriceSourceMode } from '../hooks/usePrices.js';
+import type { PluralTranslator, Translator } from '../i18n/index.js';
+import type { RankingExplanation } from '../lib/explainability.js';
+import type { MandiCardViewModel } from '../lib/marketCatalog.js';
+import type { Language, SupportedCrop } from '../types/index.js';
 import type { CropPriceSummary } from './CropSelector.js';
 import { CropSelector } from './CropSelector.js';
 import { DataLegend } from './DataLegend.js';
 import { ShieldIcon, SparkleIcon } from './Icons.js';
 import { MandiResultCard } from './MandiResultCard.js';
 import { WeightStepper, type LogisticsInputs } from './WeightStepper.js';
-import type { PluralTranslator, Translator } from '../i18n/index.js';
-import type { PriceSourceMode } from '../hooks/usePrices.js';
-import type { RankingExplanation } from '../lib/explainability.js';
-import type { MandiCardViewModel } from '../lib/marketCatalog.js';
-import type { Language, SupportedCrop } from '../types/index.js';
 
 interface RatesTabProps {
   crop: SupportedCrop;

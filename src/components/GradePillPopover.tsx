@@ -12,37 +12,75 @@ interface GradePillPopoverProps {
   t: Translator;
 }
 
-/**
- * Renders a 44px+ pill toggling a grade listbox popover with Esc/outside-click dismissal.
- */
+function useDismissOnEscOrOutside(
+  open: boolean,
+  containerRef: React.RefObject<HTMLDivElement | null>,
+  onDismiss: () => void,
+): void {
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') onDismiss();
+    }
+    function onMouseDown(e: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) onDismiss();
+    }
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onMouseDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onMouseDown);
+    };
+  }, [open, containerRef, onDismiss]);
+}
+
+function GradeOptionList({
+  grade,
+  options,
+  onSelect,
+  t,
+}: {
+  grade: string;
+  options: readonly string[];
+  onSelect: (opt: string) => void;
+  t: Translator;
+}) {
+  return (
+    <div
+      role="listbox"
+      aria-label={t('gradeLabel')}
+      className="absolute left-0 z-30 mt-2 min-w-[200px] rounded-2xl border border-border bg-surface p-1.5 shadow-lg"
+    >
+      {options.map((opt) => {
+        const selected = grade === opt;
+        return (
+          <button
+            key={opt}
+            type="button"
+            role="option"
+            aria-selected={selected}
+            onClick={() => onSelect(opt)}
+            className={`flex min-h-[44px] w-full items-center justify-between rounded-xl px-3 text-left text-base font-semibold ${
+              selected ? 'bg-brand-tint text-brand' : 'text-ink hover:bg-bg'
+            }`}
+          >
+            <span>{opt === 'ALL' ? t('gradeAll') : opt}</span>
+            {selected && <CheckIcon className="h-4 w-4" />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Renders a 44px+ pill toggling a grade listbox popover with Esc/outside-click dismissal. */
 export function GradePillPopover({ grade, grades, onSelectGrade, t }: GradePillPopoverProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    function handleEvent(e: KeyboardEvent | MouseEvent) {
-      if (e instanceof KeyboardEvent && e.key === 'Escape') {
-        setOpen(false);
-      } else if (
-        e instanceof MouseEvent &&
-        containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
-      ) {
-        setOpen(false);
-      }
-    }
-    document.addEventListener('keydown', handleEvent);
-    document.addEventListener('mousedown', handleEvent);
-    return () => {
-      document.removeEventListener('keydown', handleEvent);
-      document.removeEventListener('mousedown', handleEvent);
-    };
-  }, [open]);
+  useDismissOnEscOrOutside(open, containerRef, () => setOpen(false));
 
   const isFiltered = grade !== 'ALL';
   const currentLabel = isFiltered ? grade : t('gradeAll');
-  const options = ['ALL', ...grades];
 
   return (
     <div ref={containerRef} className="relative">
@@ -62,35 +100,16 @@ export function GradePillPopover({ grade, grades, onSelectGrade, t }: GradePillP
           {t('gradePillPrefix')}: {currentLabel}
         </span>
       </button>
-
       {open && (
-        <div
-          role="listbox"
-          aria-label={t('gradeLabel')}
-          className="absolute left-0 z-30 mt-2 min-w-[200px] rounded-2xl border border-border bg-surface p-1.5 shadow-lg"
-        >
-          {options.map((opt) => {
-            const selected = grade === opt;
-            return (
-              <button
-                key={opt}
-                type="button"
-                role="option"
-                aria-selected={selected}
-                onClick={() => {
-                  onSelectGrade(opt);
-                  setOpen(false);
-                }}
-                className={`flex min-h-[44px] w-full items-center justify-between rounded-xl px-3 text-left text-base font-semibold ${
-                  selected ? 'bg-brand-tint text-brand' : 'text-ink hover:bg-bg'
-                }`}
-              >
-                <span>{opt === 'ALL' ? t('gradeAll') : opt}</span>
-                {selected && <CheckIcon className="h-4 w-4" />}
-              </button>
-            );
-          })}
-        </div>
+        <GradeOptionList
+          grade={grade}
+          options={['ALL', ...grades]}
+          onSelect={(opt) => {
+            onSelectGrade(opt);
+            setOpen(false);
+          }}
+          t={t}
+        />
       )}
     </div>
   );

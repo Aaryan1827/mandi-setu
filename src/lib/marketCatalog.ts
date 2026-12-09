@@ -9,6 +9,7 @@ import type {
   PriceRow,
   SupportedCrop,
 } from '../types/index.js';
+import { COMMODITIES } from './commodities.js';
 import { rankByNetRealization } from './netRealization.js';
 import { getStalenessWarning } from './stale.js';
 import { filterValidPriceRows } from './validate.js';
@@ -103,4 +104,42 @@ export function buildMandiCards(options: {
   });
 
   return { cards, excludedMarkets: Array.from(excludedSet) };
+}
+
+export interface CropPriceSummary {
+  minPrice: number;
+  maxPrice: number;
+  date: string;
+}
+
+function summarizeRows(rows: readonly PriceRow[]): CropPriceSummary | null {
+  if (rows.length === 0) return null;
+  let minPrice = Number.POSITIVE_INFINITY;
+  let maxPrice = 0;
+  let date = '';
+  for (const r of rows) {
+    if (r.minPrice < minPrice) minPrice = r.minPrice;
+    if (r.maxPrice > maxPrice) maxPrice = r.maxPrice;
+    if (r.date > date) date = r.date;
+  }
+  return Number.isFinite(minPrice) && maxPrice > 0 ? { minPrice, maxPrice, date } : null;
+}
+
+/**
+ * Computes min/max price summaries per crop from live/active rows and bundled baseline.
+ */
+export function computeCropPriceRanges(
+  activeCrop: SupportedCrop,
+  activeRows: readonly PriceRow[],
+): Partial<Record<SupportedCrop, CropPriceSummary>> {
+  const map: Partial<Record<SupportedCrop, CropPriceSummary>> = {};
+  for (const entry of COMMODITIES) {
+    const rows =
+      entry.id === activeCrop && activeRows.length > 0
+        ? activeRows
+        : VALIDATED_PRICES.filter((r) => r.commodity === entry.id);
+    const summary = summarizeRows(rows);
+    if (summary) map[entry.id] = summary;
+  }
+  return map;
 }

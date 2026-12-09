@@ -32,6 +32,17 @@ const LANG_OPTIONS: ReadonlyArray<{
   { code: 'en', labelKey: 'languageEn' },
 ];
 
+function getChipLabel(
+  priceMode: PriceSourceMode,
+  priceUpdatedDate: string,
+  todayIsoDate: string,
+  t: Translator,
+): string {
+  if (priceMode !== 'live') return t('sampleDataChip');
+  if (priceUpdatedDate === todayIsoDate) return t('liveRatesTodayChip');
+  return t('liveRatesDateChip').replace('{date}', priceUpdatedDate || '—');
+}
+
 function LanguageSwitch({
   language,
   onLanguageChange,
@@ -67,9 +78,7 @@ function LanguageSwitch({
   );
 }
 
-/**
- * Renders the main brand header with decorative sketch lines and status chip.
- */
+/** Renders the main brand header with decorative sketch lines and status chip. */
 export function Header(props: HeaderProps) {
   const {
     language,
@@ -85,13 +94,12 @@ export function Header(props: HeaderProps) {
   } = props;
   const [logoFailed, setLogoFailed] = useState(false);
 
-  const isLiveToday = priceMode === 'live' && priceUpdatedDate === todayIsoDate;
-  const chipLabel =
+  const chipLabel = getChipLabel(priceMode, priceUpdatedDate, todayIsoDate, t);
+  const chipClass =
     priceMode === 'live'
-      ? isLiveToday
-        ? t('liveRatesTodayChip')
-        : t('liveRatesDateChip').replace('{date}', priceUpdatedDate || '—')
-      : t('sampleDataChip');
+      ? 'border-surface/40 bg-surface text-brand'
+      : 'border-pool bg-pool-bg text-pool-ink';
+  const dotClass = priceMode === 'live' ? 'bg-cash motion-safe:animate-pulse' : 'bg-pool';
 
   return (
     <header className="relative overflow-hidden bg-header text-surface shadow-sm">
@@ -149,7 +157,8 @@ export function Header(props: HeaderProps) {
               value={village}
               onChange={(e) => {
                 const v = e.target.value;
-                onVillageChange(v === 'pune' ? 'pune' : v === 'satara' ? 'satara' : 'niphad');
+                if (v === 'pune' || v === 'satara') onVillageChange(v);
+                else onVillageChange('niphad');
               }}
               className="min-h-[48px] rounded-xl border border-surface/40 bg-surface px-3 py-1.5 text-base font-semibold text-ink"
             >
@@ -160,18 +169,9 @@ export function Header(props: HeaderProps) {
           </div>
           <span
             data-testid="rates-status-chip"
-            className={`inline-flex min-h-[36px] items-center gap-2 rounded-full border px-3 py-1 text-base font-bold ${
-              priceMode === 'live'
-                ? 'border-surface/40 bg-surface text-brand'
-                : 'border-pool bg-pool-bg text-pool-ink'
-            }`}
+            className={`inline-flex min-h-[36px] items-center gap-2 rounded-full border px-3 py-1 text-base font-bold ${chipClass}`}
           >
-            <span
-              aria-hidden="true"
-              className={`h-2.5 w-2.5 rounded-full ${
-                priceMode === 'live' ? 'bg-cash motion-safe:animate-pulse' : 'bg-pool'
-              }`}
-            />
+            <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${dotClass}`} />
             <span>{chipLabel}</span>
           </span>
         </div>

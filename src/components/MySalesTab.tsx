@@ -1,6 +1,7 @@
 /**
  * Lazy-loaded My Sales tab: Demo selling workflow timeline, provenance, and activity log.
  */
+import { UI_CONFIG } from '../config/constants.js';
 import type { Translator } from '../i18n/index.js';
 import { formatInr } from '../lib/format.js';
 import { getNextSellingStatus, SELLING_STATUS_ORDER } from '../lib/sellingRequests.js';
@@ -104,7 +105,7 @@ export default function MySalesTab({ requests, language, onAdvanceStatus, t }: M
                     {req.activityLog.map((entry) => (
                       <li key={entry.id}>
                         <span className="font-semibold text-ink">[{entry.actor}]</span>{' '}
-                        {entry.message} ({entry.timestamp.slice(0, 10)})
+                        {entry.message} ({entry.timestamp.slice(0, UI_CONFIG.isoDateLength)})
                       </li>
                     ))}
                   </ul>

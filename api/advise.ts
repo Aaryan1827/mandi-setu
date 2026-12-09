@@ -236,8 +236,7 @@ export function createAdviseHandler(deps: AdviseHandlerDeps = {}) {
   const nowFn = deps.nowFn ?? (() => Date.now());
   const sleepFn = deps.sleepFn ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
   const getApiKey = deps.getApiKey ?? (() => process.env.GEMINI_API_KEY);
-  const getModels =
-    deps.getModels ?? (() => process.env.GEMINI_MODELS || process.env.GEMINI_MODEL);
+  const getModels = deps.getModels ?? (() => process.env.GEMINI_MODELS || process.env.GEMINI_MODEL);
 
   return async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
     try {

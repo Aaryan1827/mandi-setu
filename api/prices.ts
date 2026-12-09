@@ -66,18 +66,16 @@ export function toIsoDate(raw: unknown): string | null {
   return `${parts.year}-${mm}-${dd}`;
 }
 
-function normalizeSingleRecord(item: unknown): PriceRow | null {
-  if (!item || typeof item !== 'object') return null;
-  const r = item as Record<string, unknown>;
-  const commodity = matchAllowlistedCommodity(r.commodity);
-  const isoDate = toIsoDate(r.arrival_date ?? r.date);
-  if (!commodity || !isoDate) return null;
-
-  const gradeRaw = sanitizeText(r.grade ?? r.variety ?? 'FAQ', VALIDATION_BOUNDS.maxGradeLen);
+function extractNormalizedRow(
+  r: Record<string, unknown>,
+  commodity: SupportedCrop,
+  isoDate: string,
+): PriceRow | null {
+  const grade = sanitizeText(r.grade ?? r.variety ?? 'FAQ', VALIDATION_BOUNDS.maxGradeLen) || 'FAQ';
   const checked = validatePriceRow({
     market: sanitizeText(r.market, VALIDATION_BOUNDS.maxMarketLen),
     commodity,
-    grade: gradeRaw || 'FAQ',
+    grade,
     unit: '₹/quintal',
     modalPrice: Number(r.modal_price ?? r.modalPrice),
     minPrice: Number(r.min_price ?? r.minPrice),
@@ -86,6 +84,15 @@ function normalizeSingleRecord(item: unknown): PriceRow | null {
     source: 'data.gov.in Agmarknet',
   });
   return checked.ok && checked.value ? checked.value : null;
+}
+
+function normalizeSingleRecord(item: unknown): PriceRow | null {
+  if (!item || typeof item !== 'object') return null;
+  const r = item as Record<string, unknown>;
+  const commodity = matchAllowlistedCommodity(r.commodity);
+  const isoDate = toIsoDate(r.arrival_date ?? r.date);
+  if (!commodity || !isoDate) return null;
+  return extractNormalizedRow(r, commodity, isoDate);
 }
 
 /** Normalizes and validates raw data.gov.in Agmarknet records into PriceRow items. */
@@ -150,7 +157,10 @@ function validatePricesRequest(options: {
   const parsedCrop = parseCommodityQuery(req, res);
   if (!parsedCrop.ok) return null;
   const missingCreds =
-    !apiKey || !resourceId || apiKey === 'your_data_gov_api_key_here' || !RESOURCE_ID_RE.test(resourceId);
+    !apiKey ||
+    !resourceId ||
+    apiKey === 'your_data_gov_api_key_here' ||
+    !RESOURCE_ID_RE.test(resourceId);
   if (missingCreds) {
     res.setHeader('Cache-Control', 'no-store');
     res.status(HTTP_STATUS.SERVICE_UNAVAILABLE).json({ error: 'Live feed not configured.' });
@@ -179,9 +189,15 @@ async function fetchAndRespond(options: {
     const payload = (await upstream.json()) as { records?: unknown[] };
     const rows = normalizeAgmarknetRecords(Array.isArray(payload.records) ? payload.records : []);
     const updatedDate = rows.reduce((lat, r) => (r.date > lat ? r.date : lat), rows[0]?.date ?? '');
-    pricesCache.set(cacheKey, { rows, updatedDate, expiresAt: now + API_CONFIG.pricesServerCacheTtlMs });
+    pricesCache.set(cacheKey, {
+      rows,
+      updatedDate,
+      expiresAt: now + API_CONFIG.pricesServerCacheTtlMs,
+    });
     res.setHeader('Cache-Control', 'public, s-maxage=1800, stale-while-revalidate=300');
-    res.status(HTTP_STATUS.OK).json({ rows, updatedDate, source: 'data.gov.in Agmarknet', cached: false });
+    res
+      .status(HTTP_STATUS.OK)
+      .json({ rows, updatedDate, source: 'data.gov.in Agmarknet', cached: false });
   } catch {
     console.error('[api/prices] Upstream fetch or parse failed');
     res.setHeader('Cache-Control', 'no-store');

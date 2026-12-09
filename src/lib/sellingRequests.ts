@@ -31,9 +31,7 @@ const ACTOR_BY_STATUS: Record<SellingRequestStatus, SellingActivityItem['actor']
 };
 
 /** Returns the next status in the selling timeline, or null if already paid. */
-export function getNextSellingStatus(
-  current: SellingRequestStatus,
-): SellingRequestStatus | null {
+export function getNextSellingStatus(current: SellingRequestStatus): SellingRequestStatus | null {
   const idx = SELLING_STATUS_ORDER.indexOf(current);
   if (idx < 0 || idx >= SELLING_STATUS_ORDER.length - 1) return null;
   return SELLING_STATUS_ORDER[idx + 1] ?? null;
@@ -122,42 +120,56 @@ function parseProvenance(raw: unknown): SellingRequest['provenance'] | null {
   };
 }
 
-function parseSingleStoredRequest(item: unknown): SellingRequest | null {
-  if (!item || typeof item !== 'object') return null;
-  const r = item as Record<string, unknown>;
-  const crop = matchAllowlistedCommodity(r.crop);
-  const qty = parseBoundedNumber(r.quantity, 1, VALIDATION_BOUNDS.maxQuantityParam);
-  const est = parseBoundedNumber(
+function parseCoreNumbers(
+  r: Record<string, unknown>,
+): { quantity: number; estimatedNet: number } | null {
+  const quantity = parseBoundedNumber(r.quantity, 1, VALIDATION_BOUNDS.maxQuantityParam);
+  const estimatedNet = parseBoundedNumber(
     r.estimatedNet,
     VALIDATION_BOUNDS.minEstimatedNet,
     VALIDATION_BOUNDS.maxEstimatedNet,
   );
-  const prov = parseProvenance(r.provenance);
-  const validChannel = r.channel === 'solo' || r.channel === 'pool';
-  const validStrings = typeof r.id === 'string' && typeof r.targetMandi === 'string';
-  const validStatus = VALID_STATUSES.has(r.status as SellingRequestStatus);
+  return quantity !== null && estimatedNet !== null ? { quantity, estimatedNet } : null;
+}
 
-  if (!crop || qty === null || est === null || !prov || !validChannel || !validStrings || !validStatus) {
-    return null;
-  }
+function hasValidRequestMeta(r: Record<string, unknown>): boolean {
+  return (
+    (r.channel === 'solo' || r.channel === 'pool') &&
+    typeof r.id === 'string' &&
+    typeof r.targetMandi === 'string' &&
+    VALID_STATUSES.has(r.status as SellingRequestStatus)
+  );
+}
+
+function extractActivityAndBuyer(r: Record<string, unknown>) {
   const log = Array.isArray(r.activityLog) ? r.activityLog.filter(isValidActivity) : [];
   const buyerName =
     typeof r.buyerName === 'string'
       ? sanitizeText(r.buyerName, VALIDATION_BOUNDS.maxMarketLen)
       : undefined;
+  return { log: log.slice(0, UI_CONFIG.maxActivityEntries), buyerName };
+}
 
+function parseSingleStoredRequest(item: unknown): SellingRequest | null {
+  if (!item || typeof item !== 'object') return null;
+  const r = item as Record<string, unknown>;
+  const crop = matchAllowlistedCommodity(r.crop);
+  const nums = parseCoreNumbers(r);
+  const prov = parseProvenance(r.provenance);
+  if (!crop || !nums || !prov || !hasValidRequestMeta(r)) return null;
+
+  const { log, buyerName } = extractActivityAndBuyer(r);
   return {
     id: sanitizeText(r.id, VALIDATION_BOUNDS.maxStateLen),
     crop,
-    quantity: qty,
+    ...nums,
     targetMandi: sanitizeText(r.targetMandi, VALIDATION_BOUNDS.maxMarketLen),
     channel: r.channel as 'solo' | 'pool',
     buyerName,
-    estimatedNet: est,
     status: r.status as SellingRequestStatus,
     createdAt: sanitizeText(r.createdAt, VALIDATION_BOUNDS.maxDateLen),
     provenance: prov,
-    activityLog: log.slice(0, UI_CONFIG.maxActivityEntries),
+    activityLog: log,
   };
 }
 

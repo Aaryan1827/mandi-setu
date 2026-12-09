@@ -18,23 +18,23 @@ const FOCUSABLE_SELECTOR =
 function trapFocusTab(e: KeyboardEvent, container: HTMLDivElement | null): void {
   if (!container) return;
   const focusables = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
-  if (focusables.length === 0) return;
   const first = focusables[0];
   const last = focusables[focusables.length - 1];
+  if (!first || !last) return;
   if (e.shiftKey && document.activeElement === first) {
     e.preventDefault();
-    last?.focus();
+    last.focus();
   } else if (!e.shiftKey && document.activeElement === last) {
     e.preventDefault();
-    first?.focus();
+    first.focus();
   }
 }
 
-/**
- * Renders an accessible modal dialog restoring focus to the trigger element when closed.
- */
-export default function AdviceDialog({ open, onClose, title, children, t }: AdviceDialogProps) {
-  const dialogRef = useRef<HTMLDivElement>(null);
+function useDialogFocusTrap(
+  open: boolean,
+  onClose: () => void,
+  dialogRef: React.RefObject<HTMLDivElement | null>,
+): void {
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -56,7 +56,13 @@ export default function AdviceDialog({ open, onClose, title, children, t }: Advi
       document.removeEventListener('keydown', handleKeyDown);
       previousFocusRef.current?.focus();
     };
-  }, [open, onClose]);
+  }, [open, onClose, dialogRef]);
+}
+
+/** Renders an accessible modal dialog restoring focus to the trigger element when closed. */
+export default function AdviceDialog({ open, onClose, title, children, t }: AdviceDialogProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocusTrap(open, onClose, dialogRef);
 
   if (!open) return null;
 

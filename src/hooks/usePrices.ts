@@ -51,20 +51,14 @@ async function fetchLiveCropPrices(
   return { rows: validated, updatedDate };
 }
 
-/**
- * Fetches live crop prices from `/api/prices` with silent fallback to `prices.json`.
- */
-export function usePrices(commodity: SupportedCrop): UsePricesResult {
-  const initialCache = getValidCachedEntry(commodity);
-  const [liveRows, setLiveRows] = useState<readonly PriceRow[] | null>(
-    initialCache ? initialCache.rows : null,
-  );
-  const [updatedDate, setUpdatedDate] = useState<string>(
-    initialCache ? initialCache.updatedDate : '',
-  );
-  const [loading, setLoading] = useState<boolean>(!initialCache);
-  const [error, setError] = useState<string | null>(null);
-
+function usePriceFetchEffect(options: {
+  commodity: SupportedCrop;
+  setLiveRows: (rows: readonly PriceRow[] | null) => void;
+  setUpdatedDate: (d: string) => void;
+  setLoading: (l: boolean) => void;
+  setError: (e: string | null) => void;
+}): void {
+  const { commodity, setLiveRows, setUpdatedDate, setLoading, setError } = options;
   useEffect(() => {
     const cached = getValidCachedEntry(commodity);
     if (cached) {
@@ -74,10 +68,8 @@ export function usePrices(commodity: SupportedCrop): UsePricesResult {
       setError(null);
       return;
     }
-
     let active = true;
     const controller = new AbortController();
-
     fetchLiveCropPrices(commodity, controller.signal)
       .then((result) => {
         if (!active) return;
@@ -102,12 +94,26 @@ export function usePrices(commodity: SupportedCrop): UsePricesResult {
       .finally(() => {
         if (active) setLoading(false);
       });
-
     return () => {
       active = false;
       controller.abort();
     };
-  }, [commodity]);
+  }, [commodity, setLiveRows, setUpdatedDate, setLoading, setError]);
+}
+
+/** Fetches live crop prices from `/api/prices` with silent fallback to `prices.json`. */
+export function usePrices(commodity: SupportedCrop): UsePricesResult {
+  const initialCache = getValidCachedEntry(commodity);
+  const [liveRows, setLiveRows] = useState<readonly PriceRow[] | null>(
+    initialCache ? initialCache.rows : null,
+  );
+  const [updatedDate, setUpdatedDate] = useState<string>(
+    initialCache ? initialCache.updatedDate : '',
+  );
+  const [loading, setLoading] = useState<boolean>(!initialCache);
+  const [error, setError] = useState<string | null>(null);
+
+  usePriceFetchEffect({ commodity, setLiveRows, setUpdatedDate, setLoading, setError });
 
   return useMemo(() => {
     if (liveRows && liveRows.length > 0) {

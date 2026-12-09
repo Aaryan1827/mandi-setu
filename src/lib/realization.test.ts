@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { calculateNetRealization, rankMandiRealizations } from './realization.js';
 import type { VerifiedMandiQuote } from '../types/index.js';
+import { calculateNetRealization, rankMandiRealizations } from './realization.js';
 
 const sampleQuote: VerifiedMandiQuote = {
   id: 'test-mandi',

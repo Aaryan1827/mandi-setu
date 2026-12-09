@@ -2,7 +2,7 @@ import type { PluralTranslator, Translator } from '../i18n';
 import { formatInr } from '../lib/format';
 import type { MandiCardViewModel } from '../lib/marketCatalog';
 import type { Language } from '../lib/types';
-import { AlertTriangleIcon, CheckIcon, VolumeIcon } from './Icons';
+import { AlertTriangleIcon, CheckIcon, SparkleIcon, VolumeIcon } from './Icons';
 
 interface MandiResultCardProps {
   card: MandiCardViewModel;
@@ -11,6 +11,7 @@ interface MandiResultCardProps {
   language: Language;
   speechSupported: boolean;
   onListen: (card: MandiCardViewModel) => void;
+  onOpenAdvice?: () => void;
   t: Translator;
   tPlural: PluralTranslator;
 }
@@ -26,6 +27,7 @@ export function MandiResultCard({
   language,
   speechSupported,
   onListen,
+  onOpenAdvice,
   t,
   tPlural,
 }: MandiResultCardProps) {
@@ -47,6 +49,16 @@ export function MandiResultCard({
                 <CheckIcon className="h-4 w-4" />
                 <span>{t('bestNetBadge')}</span>
               </span>
+            )}
+            {isBest && onOpenAdvice && (
+              <button
+                type="button"
+                onClick={onOpenAdvice}
+                className="inline-flex min-h-[40px] items-center gap-1 rounded-full border border-ai bg-ai-bg px-3 py-1 text-base font-bold text-ai hover:opacity-90"
+              >
+                <SparkleIcon className="h-4 w-4" />
+                <span>{t('checkAiAdviceBtn')}</span>
+              </button>
             )}
             {card.stale && (
               <span

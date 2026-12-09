@@ -168,4 +168,56 @@ describe('MandiSetu redesigned UI', () => {
     fireEvent.click(cottonBtn);
     expect(cottonBtn).toHaveAttribute('aria-pressed', 'true');
   });
+
+  it('opens AI advice dialog only on click, fetches /api/advise lazily, closes on Esc, and returns focus', async () => {
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (url.startsWith('/api/advise')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            source: 'gemini',
+            model: 'gemini-2.5-flash',
+            verifiedFacts: ['Lasalgaon: ₹2,620'],
+            suggestion: 'Lasalgaon offers strong net realization.',
+            summary: 'Lasalgaon offers strong net realization.',
+            keyRisks: ['Verify moisture'],
+            actionChecklist: ['Check weighbridge'],
+            disclaimer: 'Estimates only, not guaranteed.',
+          }),
+        });
+      }
+      return Promise.reject(new Error('offline'));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'EN' }));
+
+    // /api/advise must NOT be called before clicking the advice button
+    const adviseCallsBefore = fetchMock.mock.calls.filter((c) =>
+      String(c[0]).startsWith('/api/advise'),
+    );
+    expect(adviseCallsBefore).toHaveLength(0);
+
+    const adviceButtons = screen.getAllByRole('button', { name: /Check AI advice/i });
+    const topAdviceBtn = adviceButtons[0];
+    if (!topAdviceBtn) throw new Error('Check AI advice button missing');
+
+    topAdviceBtn.focus();
+    fireEvent.click(topAdviceBtn);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+
+    await waitFor(() => {
+      const adviseCallsAfter = fetchMock.mock.calls.filter((c) =>
+        String(c[0]).startsWith('/api/advise'),
+      );
+      expect(adviseCallsAfter.length).toBeGreaterThanOrEqual(1);
+    });
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(topAdviceBtn).toHaveFocus();
+  });
 });

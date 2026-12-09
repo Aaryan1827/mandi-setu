@@ -1,13 +1,17 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { SAMPLE_BUYERS } from '../data/community';
 import type { Translator } from '../i18n';
 import { formatInr } from '../lib/format';
 import type { MandiCardViewModel } from '../lib/marketCatalog';
+import { calculatePoolComparison } from '../lib/pool';
 import type { Language } from '../lib/types';
 import { CheckIcon, ShieldIcon, TruckIcon } from './Icons';
 
 interface GroupPoolTabProps {
   topCard: MandiCardViewModel | undefined;
+  quantity: number;
+  truckCapacity: number;
+  transportCostPerTrip: number;
   language: Language;
   t: Translator;
 }
@@ -16,15 +20,55 @@ const POOL_FILLED_QTL = 6.5;
 const POOL_CAPACITY_QTL = 10;
 
 /**
- * Lazy-loaded Group Pool tab: FPO Truck Pool card (marigold header, accessible progressbar) + Buyer Discovery.
+ * Lazy-loaded Group Pool tab: FPO Truck Pool card (marigold header, accessible progressbar,
+ * capacity-aware pool math) + Buyer Discovery.
  */
-export default function GroupPoolTab({ topCard, language, t }: GroupPoolTabProps) {
+export default function GroupPoolTab({
+  topCard,
+  quantity,
+  truckCapacity,
+  transportCostPerTrip,
+  language,
+  t,
+}: GroupPoolTabProps) {
   const [joinedPool, setJoinedPool] = useState(false);
 
-  const soloNet = topCard?.netRealization ?? 42000;
-  const freightSaving = Math.round((topCard?.transportCost ?? 3000) * 0.4);
-  const pooledNet = soloNet + freightSaving;
   const fillPercent = Math.round((POOL_FILLED_QTL / POOL_CAPACITY_QTL) * 100);
+  const distanceKm = topCard?.distanceKm ?? 0;
+  const transportPerKm = distanceKm > 0 ? transportCostPerTrip / distanceKm : 0;
+
+  const poolCalc = useMemo(
+    () =>
+      calculatePoolComparison({
+        qty: quantity,
+        cap: Math.min(POOL_CAPACITY_QTL, Math.max(1, truckCapacity)),
+        poolFilled: POOL_FILLED_QTL,
+        transportPerKm,
+        distanceKm,
+        grossRevenue: topCard?.grossRevenue ?? 0,
+        handlingCost: topCard?.handlingCost ?? 0,
+        commissionCost: topCard?.commissionCost ?? 0,
+      }),
+    [quantity, truckCapacity, transportPerKm, distanceKm, topCard],
+  );
+
+  const capacityNotice =
+    poolCalc.remainingSpace === 0
+      ? t('poolFullNote')
+      : poolCalc.overflowQty > 0
+        ? t('poolFitsPartNote')
+            .replace('{fit}', String(poolCalc.fitQty))
+            .replace('{overflow}', String(poolCalc.overflowQty))
+        : null;
+
+  const formulaSummary = t('poolFormulaSummary')
+    .replace('{solo}', formatInr(poolCalc.soloTransport, language))
+    .replace('{qty}', String(quantity))
+    .replace('{cap}', String(POOL_CAPACITY_QTL))
+    .replace('{truckCost}', formatInr(poolCalc.truckCost, language))
+    .replace('{fit}', String(poolCalc.fitQty))
+    .replace('{pooled}', formatInr(poolCalc.pooledTransport, language))
+    .replace('{saving}', formatInr(poolCalc.saving, language));
 
   return (
     <div className="space-y-6">
@@ -66,24 +110,39 @@ export default function GroupPoolTab({ topCard, language, t }: GroupPoolTabProps
             </div>
           </div>
 
+          {capacityNotice && (
+            <p className="rounded-xl border border-pool bg-pool-bg px-3.5 py-2 text-base font-semibold text-pool-ink">
+              {capacityNotice}
+            </p>
+          )}
+
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="rounded-xl border border-border bg-bg p-3.5">
               <p className="text-base font-medium text-ink-muted">{t('soloNetLabel')}</p>
-              <p className="mt-1 text-xl font-bold text-ink">{formatInr(soloNet, language)}</p>
+              <p className="mt-1 text-xl font-bold text-ink">
+                {formatInr(poolCalc.netSolo, language)}
+              </p>
             </div>
             <div className="rounded-xl border border-cash/30 bg-cash-bg p-3.5">
               <p className="text-base font-medium text-ink-muted">{t('pooledNetLabel')}</p>
               <p className="mt-1 text-[28px] leading-tight font-bold text-cash">
-                {formatInr(pooledNet, language)}
+                {formatInr(poolCalc.netPooled, language)}
               </p>
             </div>
             <div className="rounded-xl border border-pool bg-pool-bg p-3.5">
               <p className="text-base font-semibold text-pool-ink">{t('poolSavingsLabel')}</p>
               <p className="mt-1 text-xl font-bold text-pool-ink">
-                + {formatInr(freightSaving, language)}
+                + {formatInr(poolCalc.saving, language)}
               </p>
             </div>
           </div>
+
+          <details className="rounded-xl border border-border bg-bg p-3">
+            <summary className="cursor-pointer text-base font-bold text-ink">
+              {t('howCalculatedTitle')}
+            </summary>
+            <p className="mt-2 text-base text-ink-muted">{formulaSummary}</p>
+          </details>
 
           <button
             type="button"

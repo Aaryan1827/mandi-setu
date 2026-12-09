@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { Translator } from '../i18n';
 import { fetchAiAdvisory } from '../lib/adviseClient';
 import { formatInr } from '../lib/format';
@@ -40,47 +40,64 @@ export function AdviceSplitSection({
 
   const isFallback = advisory?.source === 'fallback';
 
-  async function handleAskAi(bypassCache = false) {
-    if (hasValidationErrors || cards.length === 0) {
-      setError(t('fixInputsMessage'));
-      return;
-    }
-    setLoading(true);
-    setError(null);
+  const handleAskAi = useCallback(
+    async (bypassCache = false) => {
+      if (hasValidationErrors || cards.length === 0) {
+        setError(t('fixInputsMessage'));
+        return;
+      }
+      setLoading(true);
+      setError(null);
 
-    try {
-      const result = await fetchAiAdvisory(
-        {
-          commodity: crop,
-          language,
-          input: {
-            quantityQuintals: quantity,
-            transportRatePerKmPerQuintal: Math.min(500, Math.max(0, transportCostPerTrip / 100)),
-            handlingCostPerQuintal: Math.min(2000, Math.max(0, handlingPerUnit)),
-            spoilagePercent: 2,
+      try {
+        const result = await fetchAiAdvisory(
+          {
+            commodity: crop,
+            language,
+            input: {
+              quantityQuintals: quantity,
+              transportRatePerKmPerQuintal: Math.min(500, Math.max(0, transportCostPerTrip / 100)),
+              handlingCostPerQuintal: Math.min(2000, Math.max(0, handlingPerUnit)),
+              spoilagePercent: 2,
+            },
+            farmerNotes,
+            topMarkets: cards.slice(0, 6).map((c) => ({
+              market: `${c.row.market} Mandi`,
+              state: 'Maharashtra',
+              grade: c.row.grade,
+              unit: c.row.unit,
+              modalPricePerQuintal: c.row.modalPrice,
+              distanceKm: c.distanceKm,
+              estimatedNetRealization: c.netRealization,
+              date: c.row.date,
+              source: c.row.source,
+            })),
           },
-          farmerNotes,
-          topMarkets: cards.slice(0, 6).map((c) => ({
-            market: `${c.row.market} Mandi`,
-            state: 'Maharashtra',
-            grade: c.row.grade,
-            unit: c.row.unit,
-            modalPricePerQuintal: c.row.modalPrice,
-            distanceKm: c.distanceKm,
-            estimatedNetRealization: c.netRealization,
-            date: c.row.date,
-            source: c.row.source,
-          })),
-        },
-        { bypassCache },
-      );
-      setAdvisory(result);
-    } catch {
-      setError(t('aiFriendlyError'));
-    } finally {
-      setLoading(false);
-    }
-  }
+          { bypassCache },
+        );
+        setAdvisory(result);
+      } catch {
+        setError(t('aiFriendlyError'));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [
+      hasValidationErrors,
+      cards,
+      t,
+      crop,
+      language,
+      quantity,
+      transportCostPerTrip,
+      handlingPerUnit,
+      farmerNotes,
+    ],
+  );
+
+  useEffect(() => {
+    void handleAskAi(false);
+  }, [handleAskAi]);
 
   return (
     <section

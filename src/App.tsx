@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { AdviceDialog } from './components/AdviceDialog';
 import { AdviceSplitSection } from './components/AdviceSplitSection';
 import { CropSelector } from './components/CropSelector';
 import { Header } from './components/Header';
-import { ShieldIcon } from './components/Icons';
+import { ShieldIcon, SparkleIcon } from './components/Icons';
 import { MandiResultCard } from './components/MandiResultCard';
 import { TabNav, type AppTab } from './components/TabNav';
 import { VoiceMicFab } from './components/VoiceMicFab';
@@ -35,6 +36,7 @@ const MySalesTab = lazy(() => import('./components/MySalesTab'));
 export function App() {
   const [language, setLanguage] = useState<Language>('mr');
   const [activeTab, setActiveTab] = useState<AppTab>('rates');
+  const [adviceOpen, setAdviceOpen] = useState(false);
   const [village, setVillage] = useState<VillageHub>('niphad');
   const [crop, setCrop] = useState<SupportedCrop>('Onion');
   const [inputs, setInputs] = useState<LogisticsInputs>({
@@ -183,6 +185,15 @@ export function App() {
                 </div>
               </div>
 
+              <button
+                type="button"
+                onClick={() => setAdviceOpen(true)}
+                className="inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-brand px-5 text-base font-bold text-surface shadow-sm hover:opacity-95 sm:w-auto"
+              >
+                <SparkleIcon />
+                <span>{t('checkAiAdviceBtn')}</span>
+              </button>
+
               {excludedMarkets.length > 0 && (
                 <p className="rounded-xl border border-border bg-surface px-3.5 py-2 text-base text-ink-muted">
                   {t('excludedMarketsNote').replace(
@@ -202,24 +213,13 @@ export function App() {
                     language={language}
                     speechSupported={speechSupported}
                     onListen={handleSpeakCard}
+                    onOpenAdvice={index === 0 ? () => setAdviceOpen(true) : undefined}
                     t={t}
                     tPlural={tPlural}
                   />
                 ))}
               </div>
             </section>
-
-            <AdviceSplitSection
-              crop={crop}
-              language={language}
-              quantity={debouncedInputs.quantity}
-              transportCostPerTrip={debouncedInputs.transportCostPerTrip}
-              handlingPerUnit={debouncedInputs.handlingPerUnit}
-              farmerNotes={debouncedInputs.farmerNotes}
-              cards={cards}
-              hasValidationErrors={!isWeightInRange || !paramValidation.ok}
-              t={t}
-            />
           </>
         )}
 
@@ -231,7 +231,14 @@ export function App() {
               </div>
             }
           >
-            <GroupPoolTab topCard={cards[0]} language={language} t={t} />
+            <GroupPoolTab
+              topCard={cards[0]}
+              quantity={debouncedInputs.quantity}
+              truckCapacity={debouncedInputs.truckCapacity}
+              transportCostPerTrip={debouncedInputs.transportCostPerTrip}
+              language={language}
+              t={t}
+            />
           </Suspense>
         )}
 
@@ -247,6 +254,25 @@ export function App() {
           </Suspense>
         )}
       </main>
+
+      <AdviceDialog
+        open={adviceOpen}
+        onClose={() => setAdviceOpen(false)}
+        title={t('aiCardTitle')}
+        t={t}
+      >
+        <AdviceSplitSection
+          crop={crop}
+          language={language}
+          quantity={debouncedInputs.quantity}
+          transportCostPerTrip={debouncedInputs.transportCostPerTrip}
+          handlingPerUnit={debouncedInputs.handlingPerUnit}
+          farmerNotes={debouncedInputs.farmerNotes}
+          cards={cards}
+          hasValidationErrors={!isWeightInRange || !paramValidation.ok}
+          t={t}
+        />
+      </AdviceDialog>
 
       <footer className="mx-auto max-w-5xl px-4 py-4 text-base text-ink-muted sm:px-6">
         {t('footerDisclaimer')}
